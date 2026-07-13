@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>ZF Evaluation</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 2rem; max-width: 1000px; margin-inline: auto; line-height: 1.5; }
+  h1 { font-size: 1.4rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.05rem; margin-top: 2rem; border-bottom: 1px solid #8884; padding-bottom: .3rem; }
+  fieldset { border: 1px solid #8884; border-radius: 8px; padding: .8rem 1rem; margin-bottom: 1rem; }
+  legend { font-weight: 600; padding: 0 .4rem; }
+  label.opt { display: inline-flex; align-items: center; gap: .3rem; margin-right: 1rem; margin-bottom: .4rem; }
+  select, input[type=number] { padding: .3rem .5rem; border-radius: 6px; border: 1px solid #8886; }
+  button { padding: .5rem 1.1rem; border-radius: 6px; border: none; background: #4f46e5; color: white; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  table { border-collapse: collapse; width: 100%; margin-top: .6rem; font-size: .85rem; }
+  th, td { border: 1px solid #8884; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  th { background: #8881; }
+  .muted { opacity: .65; font-size: .85rem; }
+  .state { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+  .state-running { background: #f59e0b33; color: #b45309; }
+  .state-awaiting_judge { background: #6366f133; color: #4338ca; }
+  .state-done { background: #10b98133; color: #047857; }
+  .state-error { background: #ef444433; color: #b91c1c; }
+  #runList div.run-item { padding: .5rem; border: 1px solid #8883; border-radius: 6px; margin-bottom: .4rem; cursor: pointer; }
+  #runList div.run-item:hover { background: #8881; }
+  pre { background: #8881; padding: .6rem; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<h1>ZF Evaluation</h1>
+<p class="muted">에이전트 응답 속도측정 + LLM-as-judge 답변평가/비교를 한 화면에서 실행합니다.</p>
+
+<h2>1. 실행 설정</h2>
+<fieldset>
+  <legend>에이전트 (2개 이상 선택 시 비교 평가 가능)</legend>
+  <div id="agentList"></div>
+</fieldset>
+
+<fieldset>
+  <legend>질문 세트</legend>
+  <select id="questionSet"></select>
+  <span class="muted" id="questionSetInfo"></span>
+  <br><br>
+  <label>처리 건수 제한 (비워두면 전체): <input type="number" id="limit" min="1" style="width:6rem"></label>
+</fieldset>
+
+<fieldset>
+  <legend>평가 방식 (복수 선택 가능)</legend>
+  <label class="opt"><input type="checkbox" value="speed" checked> 속도측정</label>
+  <label class="opt"><input type="checkbox" value="tool_consistency" checked> 사용 도구 일관성</label>
+  <label class="opt"><input type="checkbox" value="individual"> 답변 평가 (judge)</label>
+  <label class="opt"><input type="checkbox" value="compare"> 다른 agent와 답변 비교</label>
+  <br><br>
+  <label>속도측정 반복 횟수: <input type="number" id="repeat" min="1" value="3" style="width:5rem"></label>
+  &nbsp;&nbsp;
+  <label>judge-set: <select id="judgeSet"></select></label>
+</fieldset>
+
+<button id="runBtn">평가 시작</button>
+<span id="runMsg" class="muted"></span>
+
+<h2>2. 실행 목록</h2>
+<div id="runList" class="muted">불러오는 중...</div>
+
+<h2>3. 결과</h2>
+<div id="resultArea" class="muted">실행 목록에서 항목을 클릭하면 결과가 표시됩니다.</div>
+
+<script>
+const $ = (sel) => document.querySelector(sel);
+
+async function jget(url) { const r = await fetch(url); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+async function jpost(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+  return r.json();
+}
+
+let AGENTS = [];
+let currentRunId = null;
+let pollTimer = null;
+
+async function init() {
+  AGENTS = await jget("/api/agents");
+  $("#agentList").innerHTML = AGENTS.map(a =>
+    `<label class="opt"><input type="checkbox" name="agent" value="${a.label}"> ${a.label}
+      <span class="muted">(${a.prompt || "-"} ${a.version || ""})</span></label>`
+  ).join("");
+
+  const qsets = await jget("/api/question-sets");
+  $("#questionSet").innerHTML = qsets.map(q => `<option value="${q.file}">${q.file} (${q.rows}건)</option>`).join("");
+
+  const jsets = await jget("/api/judge-sets");
+  $("#judgeSet").innerHTML = jsets.map(j => `<option value="${j}">${j}</option>`).join("");
+
+  await refreshRunList();
+}
+
+document.addEventListener("DOMContentLoaded", init);
+
+$("#runBtn").addEventListener("click", async () => {
+  const agents = Array.from(document.querySelectorAll('input[name=agent]:checked')).map(el => el.value);
+  const evaluations = Array.from(document.querySelectorAll('fieldset:nth-of-type(3) input[type=checkbox]:checked')).map(el => el.value);
+  const questionSet = $("#questionSet").value;
+  const limitVal = $("#limit").value;
+  const repeat = parseInt($("#repeat").value || "3", 10);
+  const judgeSet = $("#judgeSet").value;
+
+  if (agents.length === 0) { alert("에이전트를 1개 이상 선택하세요."); return; }
+  if (evaluations.length === 0) { alert("평가 방식을 1개 이상 선택하세요."); return; }
+  if (evaluations.includes("compare") && agents.length < 2) { alert("답변 비교는 에이전트를 2개 이상 선택해야 합니다."); return; }
+
+  $("#runBtn").disabled = true;
+  $("#runMsg").textContent = "실행 요청 중...";
+  try {
+    const res = await jpost("/api/runs", {
+      agents, question_set: questionSet,
+      limit: limitVal ? parseInt(limitVal, 10) : null,
+      evaluations, repeat, judge_set: judgeSet, judge_agent: agents[0],
+    });
+    $("#runMsg").textContent = `시작됨: ${res.run_id}`;
+    currentRunId = res.run_id;
+    await refreshRunList();
+    selectRun(res.run_id);
+  } catch (e) {
+    $("#runMsg").textContent = "오류: " + e.message;
+  } finally {
+    $("#runBtn").disabled = false;
+  }
+});
+
+async function refreshRunList() {
+  const runs = await jget("/api/runs");
+  if (runs.length === 0) { $("#runList").innerHTML = "아직 실행된 평가가 없습니다."; return; }
+  $("#runList").innerHTML = runs.map(r => `
+    <div class="run-item" data-id="${r.run_id}">
+      <b>${r.run_id}</b> &nbsp; <span class="state state-${r.state}">${stateLabel(r.state)}</span>
+      &nbsp; <span class="muted">${(r.evaluations || []).join(", ")} · ${r.message || ""}</span>
+    </div>`).join("");
+  document.querySelectorAll(".run-item").forEach(el => {
+    el.addEventListener("click", () => selectRun(el.dataset.id));
+  });
+}
+
+function stateLabel(s) {
+  return { running: "실행 중", awaiting_judge: "judge 대기", done: "완료", error: "오류" }[s] || s;
+}
+
+async function selectRun(runId) {
+  currentRunId = runId;
+  if (pollTimer) clearInterval(pollTimer);
+  await renderRun(runId);
+  pollTimer = setInterval(async () => {
+    const data = await jget(`/api/runs/${runId}`);
+    if (data.status.state === "running") {
+      await renderRun(runId, data);
+    } else {
+      await renderRun(runId, data);
+      clearInterval(pollTimer);
+      refreshRunList();
+    }
+  }, 3000);
+}
+
+async function renderRun(runId, data) {
+  data = data || await jget(`/api/runs/${runId}`);
+  const s = data.status;
+  let html = `<p><b>${s.run_id}</b> — <span class="state state-${s.state}">${stateLabel(s.state)}</span>
+    &nbsp;<span class="muted">${s.message || ""}</span></p>`;
+
+  if (s.state === "running") {
+    const p = s.progress || {};
+    html += `<p class="muted">진행: ${p.done || 0} / ${p.total || 0}</p>`;
+  }
+
+  if (s.state === "awaiting_judge") {
+    html += `<pre>Claude Code에서 아래를 실행하세요:
+  workflows/judge_seq.js (BASE_DIR 세션 자동 감지, outputs/latest_session.txt 참고)
+
+완료되면 이 화면이 자동으로 "완료" 상태로 바뀝니다 (몇 초마다 자동 새로고침).</pre>`;
+  }
+
+  if (data.perf_groups && data.perf_groups.length) {
+    html += `<h3>속도 / 도구 일관성</h3>`;
+    html += renderTable(data.perf_groups, [
+      ["agent_id", "에이전트"], ["question", "질문"],
+      ["elapsed_median", "중위값(초)"], ["elapsed_avg", "평균(초)"],
+      ["tool_consistency_rate", "툴 일관성(%)"], ["tool_success_rate", "툴 성공률(%)"],
+      ["tools_always", "항상 사용 툴"], ["tools_sometimes", "가끔 사용 툴"],
+    ]);
+  }
+
+  if (data.judged && data.judged.length) {
+    html += `<h3>Judge 결과 (개별평가 / 비교)</h3>`;
+    const cols = Object.keys(data.judged[0]).map(k => [k, k]);
+    html += renderTable(data.judged, cols);
+  } else if (data.responses && data.responses.length) {
+    html += `<h3>에이전트 응답 (judge 전)</h3>`;
+    const cols = Object.keys(data.responses[0]).map(k => [k, k]);
+    html += renderTable(data.responses, cols);
+  }
+
+  $("#resultArea").innerHTML = html;
+}
+
+function renderTable(rows, cols) {
+  const head = cols.map(([, label]) => `<th>${label}</th>`).join("");
+  const body = rows.map(r => `<tr>${cols.map(([key]) => `<td>${escapeHtml(String(r[key] ?? ""))}</td>`).join("")}</tr>`).join("");
+  return `<div style="overflow-x:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+</script>
+</body>
+</html>

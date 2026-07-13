@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "zf-eval-webapp",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "uvicorn", "webapp.app:app", "--port", "8000"],
+      "port": 8000
+    }
+  ]
+}
