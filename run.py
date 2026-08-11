@@ -28,16 +28,196 @@ import requests
 from config import AGENTS, JUDGE_MODEL, INPUT_FILE, OUTPUT_DIR, QUERY_COLUMN
 from judge_prompts import get_individual_judges, get_compare_judges, list_sets
 
+# CSV 필드 하나가 매우 클 수 있다(예: 도구 조회 원문 tool_results — 도구 호출이 많으면
+# 수십KB에 달함). Python csv 모듈의 기본 필드 크기 제한(약 128KB)에 걸리면
+# "_csv.Error: field larger than field limit"로 읽기 자체가 실패하므로 최대한 늘려둔다.
+_CSV_MAX_INT = sys.maxsize
+while True:
+    try:
+        csv.field_size_limit(_CSV_MAX_INT)
+        break
+    except OverflowError:
+        _CSV_MAX_INT = int(_CSV_MAX_INT / 10)
+
 
 # ── Agent 호출 ────────────────────────────────────────────────────────────────
+MAX_TOOL_RESULT_CHARS = 4000  # 도구 원문을 judge 프롬프트에 넘길 때 항목당 길이 제한
+
+
+def _get_path_value(obj, path):
+    """점(.) 경로로 중첩 dict 값을 찾는다 (JSON 모드 연동 필드 매핑용). 배열 인덱싱은
+    지원하지 않는다 — tool_calls_path는 리스트를 담은 키 자체를 가리키면 되고, 각
+    항목의 필드는 리스트를 순회하며 별도로 읽는다."""
+    if not path:
+        return obj
+    cur = obj
+    for part in path.split("."):
+        if not isinstance(cur, dict) or part not in cur:
+            return None
+        cur = cur[part]
+    return cur
+
+
+def _build_connector_request(cfg, query):
+    """연동 설정(cfg)과 질문으로 실제 HTTP 요청에 쓸 headers/body를 만든다. 실제 호출
+    (call_agent_via_connector)과 저장 전 미리보기용 테스트 호출(test_call_connector)이
+    똑같은 요청을 만들어야 하므로 공용 함수로 뺐다."""
+    headers = {"Content-Type": "application/json"}
+    if cfg.get("token"):
+        auth_header = cfg.get("auth_header") or "Authorization"
+        auth_template = cfg.get("auth_value_template") or "Bearer {token}"
+        headers[auth_header] = auth_template.format(token=cfg["token"])
+
+    # {query} 자리에 그대로 문자열을 끼워 넣으면 따옴표/개행 등으로 JSON 자체가 깨질 수
+    # 있어, json.dumps로 이스케이프한 뒤 바깥 따옴표만 벗겨 템플릿의 문자열 리터럴
+    # 자리에 넣는다.
+    escaped_query = json.dumps(query, ensure_ascii=False)[1:-1]
+    body_str = cfg["request_body_template"].replace("{query}", escaped_query)
+    body = json.loads(body_str)
+    return headers, body
+
+
+def _parse_connector_sse_lines(cfg, lines):
+    """이미 받아온 SSE 원시 줄 목록을 현재 필드 매핑(cfg)으로 파싱한다 — 실제 호출과
+    테스트 호출(test_call_connector)이 이 순수 함수를 공유해서, 같은 원문을 두고
+    매핑을 바꿔가며 재파싱해볼 수도 있다."""
+    type_field = cfg["sse_type_field"]
+    response_type = cfg["sse_response_type_value"]
+    content_field = cfg["sse_response_content_field"]
+    tool_result_type = cfg["sse_tool_result_type_value"]
+    tool_result_name_field = cfg["sse_tool_result_name_field"]
+    tool_result_success_field = cfg["sse_tool_result_success_field"]
+    tool_result_content_field = cfg["sse_tool_result_content_field"]
+
+    response_text = ""
+    tools_detail = []
+
+    for raw_line in lines:
+        line = raw_line
+        if line.startswith("data:"):
+            line = line[len("data:"):].strip()
+        try:
+            d = json.loads(line)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        t = d.get(type_field)
+        if t == response_type:
+            response_text += d.get(content_field, "") or ""
+        elif t == tool_result_type:
+            name = d.get(tool_result_name_field, "")
+            success = d.get(tool_result_success_field, False)
+            result_text = d.get(tool_result_content_field)
+            if result_text is not None and not isinstance(result_text, str):
+                result_text = json.dumps(result_text, ensure_ascii=False)
+            if name:
+                tools_detail.append({"name": name, "success": success, "result": (result_text or "")[:MAX_TOOL_RESULT_CHARS]})
+
+    return {"response": response_text.strip(), "tools_detail": tools_detail}
+
+
+def _parse_connector_json_obj(cfg, d):
+    """이미 받아온 JSON 응답 객체를 현재 필드 매핑(cfg)으로 파싱한다 (SSE 쪽과 동일한
+    이유로 순수 함수로 분리)."""
+    response_text = _get_path_value(d, cfg.get("json_response_text_path", "")) or ""
+    if not isinstance(response_text, str):
+        response_text = json.dumps(response_text, ensure_ascii=False)
+
+    tools_detail = []
+    tool_calls_path = cfg.get("json_tool_calls_path", "")
+    if tool_calls_path:
+        calls = _get_path_value(d, tool_calls_path)
+        if isinstance(calls, list):
+            name_field = cfg.get("json_tool_call_name_field", "name")
+            success_field = cfg.get("json_tool_call_success_field", "success")
+            result_field = cfg.get("json_tool_call_result_field", "result")
+            for call in calls:
+                if not isinstance(call, dict):
+                    continue
+                name = call.get(name_field, "")
+                success = call.get(success_field, True)
+                result = call.get(result_field)
+                if result is not None and not isinstance(result, str):
+                    result = json.dumps(result, ensure_ascii=False)
+                if name:
+                    tools_detail.append({"name": name, "success": success, "result": (result or "")[:MAX_TOOL_RESULT_CHARS]})
+
+    return {"response": response_text.strip(), "tools_detail": tools_detail}
+
+
+def call_agent_via_connector(connector_id: str, query: str) -> dict:
+    """webapp/agent_connectors_store.py에 등록된, foundation.zent.kr이 아닌 다른 API
+    규격의 에이전트를 호출한다. 등록된 필드 매핑(SSE 이벤트 타입/필드 이름, 또는 JSON
+    경로)을 그대로 따라 파싱하며, 반환 형태는 call_agent()과 동일하게 맞춘다 — 그래야
+    호출하는 쪽(webapp/runner.py, judge_seq.js 등) 코드를 건드릴 필요가 없다."""
+    from webapp import agent_connectors_store as connectors_store
+
+    cfg = connectors_store.get_raw(connector_id)
+    if cfg is None:
+        return {"label": connector_id, "response": f"[연동 오류] 등록되지 않은 연동입니다: {connector_id}",
+                "tools_detail": [], "usage": None}
+
+    try:
+        headers, body = _build_connector_request(cfg, query)
+    except (json.JSONDecodeError, KeyError, TypeError) as e:
+        return {"label": connector_id, "response": f"[연동 오류] request_body_template 파싱 실패: {e}",
+                "tools_detail": [], "usage": None}
+
+    try:
+        if cfg.get("response_mode") == "json":
+            resp = requests.post(cfg["url"], headers=headers, json=body, timeout=120)
+            resp.raise_for_status()
+            parsed = _parse_connector_json_obj(cfg, resp.json())
+        else:
+            resp = requests.post(cfg["url"], headers=headers, json=body, stream=True, timeout=120)
+            resp.raise_for_status()
+            lines = [raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
+                     for raw_line in resp.iter_lines() if raw_line]
+            parsed = _parse_connector_sse_lines(cfg, lines)
+        return {"label": connector_id, "usage": None, **parsed}
+    except Exception as e:
+        return {"label": connector_id, "response": f"[API 오류] {e}", "tools_detail": [], "usage": None}
+
+
+def test_call_connector(cfg: dict, query: str) -> dict:
+    """에이전트 연동 관리 화면의 "테스트 호출"용 — 저장 여부와 무관하게(등록 전 draft
+    포함) 실제 API를 한 번 호출해, 지금 입력된 필드 매핑으로 파싱한 결과와 원시 응답
+    (raw_sample)을 함께 돌려준다. raw_sample은 화면에서 필드 후보를 다시 추출하는
+    용도로 쓴다 — 매핑이 틀렸어도 원문 자체는 그대로 보여줄 수 있어야 하기 때문."""
+    headers, body = _build_connector_request(cfg, query)
+
+    if cfg.get("response_mode") == "json":
+        resp = requests.post(cfg["url"], headers=headers, json=body, timeout=120)
+        resp.raise_for_status()
+        raw_sample = resp.text
+        parsed = _parse_connector_json_obj(cfg, resp.json())
+    else:
+        resp = requests.post(cfg["url"], headers=headers, json=body, stream=True, timeout=120)
+        resp.raise_for_status()
+        lines = [raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
+                 for raw_line in resp.iter_lines() if raw_line]
+        raw_sample = "\n".join(lines)
+        parsed = _parse_connector_sse_lines(cfg, lines)
+
+    return {**parsed, "raw_sample": raw_sample}
+
+
 def call_agent(label: str, query: str) -> dict:
+    if label.startswith("conn:"):
+        return call_agent_via_connector(label, query)
     cfg = AGENTS[label]
     headers = {"Authorization": f"Bearer {cfg['token']}", "Content-Type": "application/json"}
     body = {"messages": [{"role": "user", "content": query}]}
 
     response_text = ""
     tools_detail = []
+    subagent_details = []
     pending = {}
+    usage = None  # foundation API가 아직 비용/토큰 사용량을 내려주지 않음 (추후 지원 예정) —
+    # 지금은 항상 None이지만, 아래에서 "usage"/"cost" 타입 이벤트나 "usage" 키를 담은
+    # 이벤트가 오면 그대로 저장해둔다. API가 지원을 시작하면 코드 변경 없이 자동으로
+    # 채워지고, webapp/runner.py의 에이전트 응답 비용 집계에 바로 반영된다.
 
     try:
         resp = requests.post(cfg["url"], headers=headers, json=body, stream=True, timeout=120)
@@ -69,17 +249,46 @@ def call_agent(label: str, query: str) -> dict:
                                 del pending[k]
                                 break
                     if actual:
-                        tools_detail.append({"name": actual, "success": success})
+                        # result(도구가 실제로 반환한 원문)는 할루시네이션 평가의 근거
+                        # 데이터로 쓰인다 — 최종 응답 텍스트가 이 원문에 실제로 있는
+                        # 내용에 기반했는지 judge가 대조할 수 있어야 하기 때문. 너무 길면
+                        # CSV/judge 프롬프트가 비대해지므로 항목당 길이를 제한한다.
+                        result_text = d.get("result")
+                        if result_text is not None and not isinstance(result_text, str):
+                            result_text = json.dumps(result_text, ensure_ascii=False)
+                        tools_detail.append({
+                            "name": actual,
+                            "success": success,
+                            "result": (result_text or "")[:MAX_TOOL_RESULT_CHARS],
+                        })
+                elif t == "subagent_complete":
+                    # 서브에이전트(팀리더 등)가 자신의 작업을 마치며 낸 요약문 —
+                    # 오케스트레이터의 최종 응답(response)과는 별개로, "각 서브에이전트가
+                    # 실제로 무엇을 결론 냈는지"를 그대로 남긴다. 최종 응답이 서브에이전트
+                    # 요약과 다른 결론을 냈는지 대조하는 데 쓸 수 있다.
+                    summary = d.get("summary", "")
+                    if summary:
+                        subagent_details.append({
+                            "agent": d.get("agent", ""),
+                            "task_id": d.get("task_id", ""),
+                            "summary": summary[:MAX_TOOL_RESULT_CHARS],
+                        })
+                elif t in ("usage", "cost") or "usage" in d:
+                    # 아직 실제로 오는 이벤트는 없지만, 나중에 foundation API가 토큰/비용
+                    # 정보를 내려주기 시작하면 이 분기가 그대로 캡처한다.
+                    usage = d.get("usage", d)
             except Exception:
                 pass
 
     except Exception as e:
-        return {"label": label, "response": f"[API 오류] {e}", "tools_detail": []}
+        return {"label": label, "response": f"[API 오류] {e}", "tools_detail": [], "subagent_details": [], "usage": None}
 
     return {
         "label": label,
         "response": response_text.strip(),
         "tools_detail": tools_detail,
+        "subagent_details": subagent_details,
+        "usage": usage,
     }
 
 
@@ -87,6 +296,32 @@ def format_tools(tools_detail: list) -> str:
     if not tools_detail:
         return ""
     return ", ".join(f"{t['name']}({'성공' if t['success'] else '실패'})" for t in tools_detail)
+
+
+def format_tool_results(tools_detail: list) -> str:
+    """할루시네이션 평가용 — 실제 도구 조회 원문(성공한 호출만)을 judge가 대조할 수
+    있는 텍스트로 모은다. 실패한 호출은 근거 데이터가 아니므로 제외한다."""
+    if not tools_detail:
+        return ""
+    blocks = [
+        f"[도구: {t['name']}]\n{t['result']}"
+        for t in tools_detail
+        if t.get("success") and t.get("result")
+    ]
+    return "\n\n".join(blocks)
+
+
+def format_subagent_responses(subagent_details: list) -> str:
+    """각 서브에이전트(팀리더 등)가 자신의 작업을 마치며 낸 요약문을 모은다 — 도구
+    원문(tool_results)과 달리, 서브에이전트 자신이 이미 한 차례 해석/종합한 결과다."""
+    if not subagent_details:
+        return ""
+    blocks = [
+        f"[서브에이전트: {s['agent']}]\n{s['summary']}"
+        for s in subagent_details
+        if s.get("summary")
+    ]
+    return "\n\n".join(blocks)
 
 
 def call_agents_parallel(labels: list, query: str) -> list:
@@ -326,7 +561,7 @@ def main():
     base_cols  = extra_cols + ["query"]
     resp_cols  = []
     for label in args.agents:
-        resp_cols += [f"{label}_response", f"{label}_tools"]
+        resp_cols += [f"{label}_response", f"{label}_tools", f"{label}_tool_results"]
 
     ind_cols = []
     if args.judge in ("individual", "both"):
@@ -367,6 +602,7 @@ def main():
             label = r["label"]
             resp_row[f"{label}_response"] = r["response"]
             resp_row[f"{label}_tools"]    = format_tools(r["tools_detail"])
+            resp_row[f"{label}_tool_results"] = format_tool_results(r["tools_detail"])
             print(f"       {label}: {len(r['response'])}자 | 도구: {resp_row[f'{label}_tools'] or '없음'}")
 
         cmp_row = {}

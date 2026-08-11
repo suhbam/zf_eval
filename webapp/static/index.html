@@ -4,215 +4,2320 @@
 <meta charset="utf-8">
 <title>ZF Evaluation</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 2rem; max-width: 1000px; margin-inline: auto; line-height: 1.5; }
-  h1 { font-size: 1.4rem; margin-bottom: .25rem; }
-  h2 { font-size: 1.05rem; margin-top: 2rem; border-bottom: 1px solid #8884; padding-bottom: .3rem; }
-  fieldset { border: 1px solid #8884; border-radius: 8px; padding: .8rem 1rem; margin-bottom: 1rem; }
-  legend { font-weight: 600; padding: 0 .4rem; }
-  label.opt { display: inline-flex; align-items: center; gap: .3rem; margin-right: 1rem; margin-bottom: .4rem; }
-  select, input[type=number] { padding: .3rem .5rem; border-radius: 6px; border: 1px solid #8886; }
-  button { padding: .5rem 1.1rem; border-radius: 6px; border: none; background: #4f46e5; color: white; font-weight: 600; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: not-allowed; }
-  table { border-collapse: collapse; width: 100%; margin-top: .6rem; font-size: .85rem; }
-  th, td { border: 1px solid #8884; padding: .35rem .5rem; text-align: left; vertical-align: top; }
-  th { background: #8881; }
-  .muted { opacity: .65; font-size: .85rem; }
-  .state { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
-  .state-running { background: #f59e0b33; color: #b45309; }
-  .state-awaiting_judge { background: #6366f133; color: #4338ca; }
-  .state-done { background: #10b98133; color: #047857; }
-  .state-error { background: #ef444433; color: #b91c1c; }
-  #runList div.run-item { padding: .5rem; border: 1px solid #8883; border-radius: 6px; margin-bottom: .4rem; cursor: pointer; }
-  #runList div.run-item:hover { background: #8881; }
-  pre { background: #8881; padding: .6rem; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --surface-2: #f5f6fa;
+    --border: #e2e4ea;
+    --border-strong: #d1d5db;
+    --text: #16181d;
+    --text-muted: #6b7280;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-tint: #4f46e514;
+    --primary-tint-strong: #4f46e522;
+    --success: #10b981;
+    --success-tint: #10b98114;
+    --danger: #dc2626;
+    --danger-tint: #ef444414;
+    --warn: #f59e0b;
+    --warn-tint: #f59e0b14;
+    --radius-sm: 6px;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, .04);
+    --shadow: 0 1px 3px rgba(16, 24, 40, .06), 0 1px 2px rgba(16, 24, 40, .04);
+    --shadow-md: 0 4px 12px rgba(16, 24, 40, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1d212a;
+      --border: #2a2f3a;
+      --border-strong: #3a4150;
+      --text: #e7e9ee;
+      --text-muted: #9199a8;
+      --primary: #6366f1;
+      --primary-hover: #818cf8;
+      --primary-tint: #6366f11f;
+      --primary-tint-strong: #6366f133;
+      --success: #34d399;
+      --success-tint: #34d3991f;
+      --danger: #f87171;
+      --danger-tint: #f871711a;
+      --warn: #fbbf24;
+      --warn-tint: #fbbf241a;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+      --shadow: 0 1px 3px rgba(0, 0, 0, .35), 0 1px 2px rgba(0, 0, 0, .3);
+      --shadow-md: 0 8px 20px rgba(0, 0, 0, .4);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Pretendard, sans-serif;
+    margin: 0; padding: 0 1.5rem 4rem; max-width: 1080px; margin-inline: auto;
+    line-height: 1.55; background: var(--bg); color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 { font-size: 1.35rem; margin: 1.4rem 0 .2rem; letter-spacing: -.01em; }
+  h2 { font-size: 1.05rem; margin-top: 2rem; padding-bottom: .5rem; border-bottom: 1px solid var(--border); letter-spacing: -.01em; }
+  h3 { font-size: .92rem; margin-top: 1.4rem; font-weight: 700; }
+  h4 { font-size: .85rem; margin-top: 1rem; font-weight: 700; }
+  p { color: var(--text); }
+
+  fieldset {
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.2rem 1.2rem;
+    margin-bottom: 1.1rem; background: var(--surface); box-shadow: var(--shadow-sm);
+  }
+  legend { font-weight: 700; padding: 0 .5rem; font-size: .92rem; }
+
+  label.opt { display: inline-flex; align-items: center; gap: .4rem; margin-right: 1rem; margin-bottom: .4rem; cursor: pointer; }
+
+  select, input[type=number], input[type=text], input[type=date], input[type=password], textarea {
+    padding: .5rem .65rem; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+    font-family: inherit; font-size: .88rem; background: var(--surface); color: var(--text);
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  select:hover, input:hover, textarea:hover { border-color: var(--primary); }
+  select:focus, input:focus, textarea:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-tint-strong);
+  }
+  input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--primary); cursor: pointer; }
+  textarea { width: 100%; font-family: ui-monospace, "SF Mono", monospace; font-size: .8rem; line-height: 1.5; }
+  input[type=text], input[type=password], input[type=date] { width: 100%; }
+  select { max-width: 100%; }
+  ::placeholder { color: var(--text-muted); opacity: .7; }
+
+  button {
+    padding: .55rem 1.15rem; border-radius: var(--radius-sm); border: 1px solid transparent;
+    background: var(--primary); color: white; font-weight: 600; font-size: .88rem; cursor: pointer;
+    transition: background .15s ease, transform .05s ease, box-shadow .15s ease; box-shadow: var(--shadow-sm);
+  }
+  button:hover { background: var(--primary-hover); }
+  button:active { transform: translateY(1px); }
+  button.secondary { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+  button.secondary:hover { background: var(--border); }
+  button.danger { background: transparent; color: var(--danger); border-color: var(--danger); box-shadow: none; }
+  button.danger:hover { background: var(--danger-tint); }
+  button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+
+  table { border-collapse: collapse; width: 100%; margin-top: .7rem; font-size: .85rem; }
+  th, td { border: 1px solid var(--border); padding: .5rem .65rem; text-align: left; vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 700; font-size: .8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .02em; }
+  tbody tr:hover { background: var(--surface-2); }
+  td input[type=text] { font-size: .8rem; padding: .25rem .4rem; }
+
+  .muted { opacity: .8; color: var(--text-muted); font-size: .85rem; }
+
+  .state { display: inline-flex; align-items: center; padding: .2rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 700; }
+  .state-running { background: var(--warn-tint); color: var(--warn); }
+  .state-awaiting_judge { background: var(--primary-tint-strong); color: var(--primary); }
+  .state-done { background: var(--success-tint); color: var(--success); }
+  .state-error { background: var(--danger-tint); color: var(--danger); }
+  .state-stopped { background: var(--muted-tint, #eee); color: var(--muted, #666); }
+
+  .badge { display: inline-flex; align-items: center; padding: .15rem .55rem; border-radius: 999px; font-size: .74rem; font-weight: 700; }
+  .badge-on { background: var(--success-tint); color: var(--success); }
+  .badge-off { background: var(--border); color: var(--text-muted); }
+
+  #runList div.run-item, .list-item {
+    padding: .75rem .9rem; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: .5rem;
+    cursor: pointer; background: var(--surface); transition: border-color .15s ease, box-shadow .15s ease, transform .05s ease;
+  }
+  #runList div.run-item:hover, .list-item:hover { border-color: var(--primary); box-shadow: var(--shadow); }
+  #runTable tbody tr.run-row { cursor: pointer; }
+  #runTable tbody tr.run-row:hover { background: var(--primary-tint); }
+  #runTable tbody tr.run-row-purpose td { border-top: none; padding-top: 0; }
+
+  pre { background: var(--surface-2); border: 1px solid var(--border); padding: .8rem; border-radius: var(--radius-sm); overflow-x: auto; white-space: pre-wrap; font-size: .82rem; }
+
+  nav.topnav {
+    display: flex; gap: .2rem; padding: .9rem 0; margin-bottom: 1.4rem; border-bottom: 1px solid var(--border);
+    flex-wrap: wrap; align-items: center; position: sticky; top: 0; background: var(--bg); z-index: 10;
+  }
+  nav.topnav a {
+    padding: .5rem .85rem; border-radius: var(--radius-sm); text-decoration: none; color: var(--text-muted);
+    font-weight: 600; font-size: .86rem; transition: background .15s ease, color .15s ease;
+  }
+  nav.topnav a:hover { background: var(--surface-2); color: var(--text); }
+  nav.topnav a.active { background: var(--primary); color: white; }
+  nav.topnav .spacer { flex: 1; }
+
+  .row-actions { display: flex; gap: .5rem; }
+  .field-row { margin-bottom: .9rem; }
+  .field-row label { display: block; font-weight: 600; font-size: .82rem; margin-bottom: .3rem; color: var(--text-muted); }
+
+  a.link { color: var(--primary); text-decoration: none; font-weight: 600; }
+  a.link:hover { text-decoration: underline; }
+
+  .score-bar-track { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; height: .6rem; overflow: hidden; }
+  .score-bar-fill { background: linear-gradient(90deg, var(--primary), #818cf8); height: 100%; border-radius: 999px; }
+  .winbar-track { display: flex; height: .85rem; border-radius: 999px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); }
+  .winbar-seg { height: 100%; }
+
+  .panel { border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1.05rem; margin: .7rem 0; background: var(--surface); }
+  .panel-success { background: var(--success-tint); border-color: color-mix(in srgb, var(--success) 35%, var(--border)); }
+  .panel-error   { background: var(--danger-tint); border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); }
+  .panel-note    { background: var(--primary-tint); border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
+  .panel b.ptitle { display: block; margin-bottom: .35rem; font-size: .88rem; }
+  .panel-success b.ptitle { color: var(--success); }
+  .panel-error b.ptitle   { color: var(--danger); }
+  .panel-note b.ptitle    { color: var(--primary); }
+
+  .cost-krw-row td { background: var(--warn-tint); font-weight: 700; font-size: 1.05rem; }
+  .cost-krw-row .cost-krw-value { color: var(--warn); }
+
+  /* ── 옵션 카드: 평가 방식처럼 체크박스 + 조건부 세부설정이 붙는 곳에 공통으로 쓴다.
+     세부설정은 grid-template-rows(0fr↔1fr) 트릭으로 부드럽게 펴지고 접혀서, 다른
+     항목을 체크할 때 화면이 갑자기 밀리는 느낌 없이 자연스럽게 이어진다. */
+  .opt-card {
+    border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: .6rem;
+    background: var(--surface-2); transition: border-color .15s ease, background .15s ease;
+    overflow: hidden;
+  }
+  .opt-card:has(> .opt-card-head input:checked) { border-color: var(--primary); background: var(--primary-tint); }
+  .opt-card-head { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem .9rem; cursor: pointer; }
+  .opt-card-head input[type=checkbox] { margin-top: .15rem; flex-shrink: 0; }
+  .opt-card-title { font-weight: 700; font-size: .9rem; display: block; }
+  .opt-card-desc { font-size: .8rem; color: var(--text-muted); margin-top: .15rem; }
+  .opt-card-detail {
+    display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease;
+  }
+  .opt-card-detail.open { grid-template-rows: 1fr; }
+  .opt-card-detail-inner { overflow: hidden; min-height: 0; }
+  .opt-card-detail-body { padding: 0 .9rem 1rem 2.35rem; border-top: 1px dashed var(--border); margin-top: -1px; padding-top: .8rem; }
+
+  .ds-row { border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1rem; margin-bottom: .7rem; background: var(--surface); box-shadow: var(--shadow-sm); }
+  .ds-row-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .5rem; }
+  .ds-row-num { font-weight: 700; font-size: .85rem; color: var(--text-muted); }
+  .ds-row-status { font-size: .8rem; }
+  .ds-row-spacer { flex: 1; }
+  .ds-field { margin-bottom: .5rem; }
+  .ds-field label { display: block; font-size: .76rem; font-weight: 700; color: var(--text-muted); margin-bottom: .25rem; text-transform: uppercase; letter-spacing: .02em; }
+  .ds-field textarea { width: 100%; font-family: inherit; font-size: .88rem; resize: vertical; line-height: 1.45; }
+  .ds-save-btn {
+    padding: .35rem .85rem; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: transparent;
+    color: var(--text-muted); opacity: .55; font-weight: 600; font-size: .85rem; cursor: not-allowed; transition: all .15s ease;
+  }
+  .ds-save-btn:disabled { cursor: not-allowed; }
+  .ds-save-btn.dirty { opacity: 1; cursor: pointer; background: var(--primary); border-color: var(--primary); color: white; }
+  .ds-del-btn {
+    padding: .35rem .85rem; border-radius: var(--radius-sm); border: 1px solid var(--danger); background: transparent;
+    color: var(--danger); font-weight: 600; font-size: .85rem; cursor: pointer; transition: background .15s ease;
+  }
+  .ds-del-btn:hover { background: var(--danger-tint); }
+
+  .jp-title-row { display: flex; align-items: center; gap: .6rem; margin-top: .8rem; }
+  .jp-lastmod { font-size: .85rem; font-weight: 600; margin: -.3rem 0 .8rem; color: var(--text-muted); }
+  .jp-weight-pill {
+    display: inline-block; font-size: .78rem; font-weight: 700; padding: .15rem .6rem;
+    border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); margin-left: .5rem; vertical-align: middle;
+  }
+  .jp-weight-pill-ok { background: var(--success-tint); color: var(--success); border-color: transparent; }
+  .jp-weight-pill-bad { background: var(--danger-tint); color: var(--danger); border-color: transparent; }
+
+  .jp-criterion { border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1rem; margin-bottom: .7rem; background: var(--surface-2); }
+  .jp-criterion-head { display: flex; gap: .6rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: .6rem; }
+  .jp-criterion-num {
+    display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem;
+    border-radius: 999px; background: var(--primary); color: white; font-size: .8rem; font-weight: 700; flex-shrink: 0;
+    margin-bottom: .35rem;
+  }
+  .jp-key-field { flex: 2; min-width: 10rem; margin-bottom: 0; }
+  .jp-weight-field { flex: 1; min-width: 6rem; margin-bottom: 0; }
+  .jp-remove {
+    height: 2.3rem; padding: 0 .9rem; border-radius: var(--radius-sm); border: 1px solid var(--danger); background: transparent;
+    color: var(--danger); font-weight: 600; font-size: .85rem; cursor: pointer; box-shadow: none;
+  }
+  .jp-remove:hover { background: var(--danger-tint); }
+
+  .jp-actions { display: flex; align-items: center; gap: .8rem; margin: 1rem 0 .3rem; flex-wrap: wrap; }
+  .jp-actions-spacer { flex: 1; }
+
+  .jp-history-item { border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .9rem; margin-bottom: .5rem; background: var(--surface-2); }
+  .jp-history-item summary { display: flex; gap: .7rem; align-items: center; cursor: pointer; }
+  .jp-history-time { font-weight: 600; font-size: .85rem; }
+  .jp-history-tag { margin-left: auto; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+  .jp-history-item pre { margin-top: .6rem; max-height: 20rem; overflow: auto; }
+
+  details summary::-webkit-details-marker { display: none; }
+  details summary { list-style: none; cursor: pointer; font-weight: 600; }
+  details summary:before { content: "▶ "; font-size: .8em; color: var(--text-muted); }
+  details[open] summary:before { content: "▼ "; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
 </style>
 </head>
 <body>
 
-<h1>ZF Evaluation</h1>
-<p class="muted">에이전트 응답 속도측정 + LLM-as-judge 답변평가/비교를 한 화면에서 실행합니다.</p>
+<h1>ZF Evaluation <span class="muted" style="font-weight:400">(프로토타입)</span></h1>
+<p class="muted">에이전트 응답 속도측정 + LLM-as-judge 답변평가/비교를 관리합니다.</p>
 
-<h2>1. 실행 설정</h2>
-<fieldset>
-  <legend>에이전트 (2개 이상 선택 시 비교 평가 가능)</legend>
-  <div id="agentList"></div>
-</fieldset>
+<nav class="topnav" id="topnav">
+  <a href="#results" data-page="results">평가결과</a>
+  <a href="#setup" data-page="setup">평가 설정</a>
+  <a href="#datasets" data-page="datasets">데이터셋 관리</a>
+  <a href="#judge-prompts" data-page="judge-prompts">Judge 프롬프트 관리</a>
+  <a href="#judge-models" data-page="judge-models">Judge 모델 관리</a>
+  <a href="#agent-connectors" data-page="agent-connectors">에이전트 연동 관리</a>
+  <a href="#eval-prompts" data-page="eval-prompts">평가방식 프롬프트 관리</a>
+  <span class="spacer"></span>
+  <label class="muted" style="font-weight:400">작성자: <input type="text" id="actorName" placeholder="이름" style="width:8rem"></label>
+</nav>
 
-<fieldset>
-  <legend>질문 세트</legend>
-  <select id="questionSet"></select>
-  <span class="muted" id="questionSetInfo"></span>
-  <br><br>
-  <label>처리 건수 제한 (비워두면 전체): <input type="number" id="limit" min="1" style="width:6rem"></label>
-</fieldset>
-
-<fieldset>
-  <legend>평가 방식 (복수 선택 가능)</legend>
-  <label class="opt"><input type="checkbox" value="speed" checked> 속도측정</label>
-  <label class="opt"><input type="checkbox" value="tool_consistency" checked> 사용 도구 일관성</label>
-  <label class="opt"><input type="checkbox" value="individual"> 답변 평가 (judge)</label>
-  <label class="opt"><input type="checkbox" value="compare"> 다른 agent와 답변 비교</label>
-  <br><br>
-  <label>속도측정 반복 횟수: <input type="number" id="repeat" min="1" value="3" style="width:5rem"></label>
-  &nbsp;&nbsp;
-  <label>judge-set: <select id="judgeSet"></select></label>
-</fieldset>
-
-<button id="runBtn">평가 시작</button>
-<span id="runMsg" class="muted"></span>
-
-<h2>2. 실행 목록</h2>
-<div id="runList" class="muted">불러오는 중...</div>
-
-<h2>3. 결과</h2>
-<div id="resultArea" class="muted">실행 목록에서 항목을 클릭하면 결과가 표시됩니다.</div>
+<div id="app"></div>
 
 <script>
-const $ = (sel) => document.querySelector(sel);
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-async function jget(url) { const r = await fetch(url); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+async function jget(url) { const r = await fetch(url); if (!r.ok) throw new Error((await safeJson(r)).detail || r.statusText); return r.json(); }
 async function jpost(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+  if (!r.ok) throw new Error((await safeJson(r)).detail || r.statusText);
   return r.json();
 }
-
-let AGENTS = [];
-let currentRunId = null;
-let pollTimer = null;
-
-async function init() {
-  AGENTS = await jget("/api/agents");
-  $("#agentList").innerHTML = AGENTS.map(a =>
-    `<label class="opt"><input type="checkbox" name="agent" value="${a.label}"> ${a.label}
-      <span class="muted">(${a.prompt || "-"} ${a.version || ""})</span></label>`
-  ).join("");
-
-  const qsets = await jget("/api/question-sets");
-  $("#questionSet").innerHTML = qsets.map(q => `<option value="${q.file}">${q.file} (${q.rows}건)</option>`).join("");
-
-  const jsets = await jget("/api/judge-sets");
-  $("#judgeSet").innerHTML = jsets.map(j => `<option value="${j}">${j}</option>`).join("");
-
-  await refreshRunList();
+async function jpatch(url, body) {
+  const r = await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await safeJson(r)).detail || r.statusText);
+  return r.json();
 }
-
-document.addEventListener("DOMContentLoaded", init);
-
-$("#runBtn").addEventListener("click", async () => {
-  const agents = Array.from(document.querySelectorAll('input[name=agent]:checked')).map(el => el.value);
-  const evaluations = Array.from(document.querySelectorAll('fieldset:nth-of-type(3) input[type=checkbox]:checked')).map(el => el.value);
-  const questionSet = $("#questionSet").value;
-  const limitVal = $("#limit").value;
-  const repeat = parseInt($("#repeat").value || "3", 10);
-  const judgeSet = $("#judgeSet").value;
-
-  if (agents.length === 0) { alert("에이전트를 1개 이상 선택하세요."); return; }
-  if (evaluations.length === 0) { alert("평가 방식을 1개 이상 선택하세요."); return; }
-  if (evaluations.includes("compare") && agents.length < 2) { alert("답변 비교는 에이전트를 2개 이상 선택해야 합니다."); return; }
-
-  $("#runBtn").disabled = true;
-  $("#runMsg").textContent = "실행 요청 중...";
-  try {
-    const res = await jpost("/api/runs", {
-      agents, question_set: questionSet,
-      limit: limitVal ? parseInt(limitVal, 10) : null,
-      evaluations, repeat, judge_set: judgeSet, judge_agent: agents[0],
-    });
-    $("#runMsg").textContent = `시작됨: ${res.run_id}`;
-    currentRunId = res.run_id;
-    await refreshRunList();
-    selectRun(res.run_id);
-  } catch (e) {
-    $("#runMsg").textContent = "오류: " + e.message;
-  } finally {
-    $("#runBtn").disabled = false;
-  }
-});
-
-async function refreshRunList() {
-  const runs = await jget("/api/runs");
-  if (runs.length === 0) { $("#runList").innerHTML = "아직 실행된 평가가 없습니다."; return; }
-  $("#runList").innerHTML = runs.map(r => `
-    <div class="run-item" data-id="${r.run_id}">
-      <b>${r.run_id}</b> &nbsp; <span class="state state-${r.state}">${stateLabel(r.state)}</span>
-      &nbsp; <span class="muted">${(r.evaluations || []).join(", ")} · ${r.message || ""}</span>
-    </div>`).join("");
-  document.querySelectorAll(".run-item").forEach(el => {
-    el.addEventListener("click", () => selectRun(el.dataset.id));
-  });
+async function jput(url, body) {
+  const r = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await safeJson(r)).detail || r.statusText);
+  return r.json();
 }
-
-function stateLabel(s) {
-  return { running: "실행 중", awaiting_judge: "judge 대기", done: "완료", error: "오류" }[s] || s;
+async function jdel(url) {
+  const r = await fetch(url, { method: "DELETE" });
+  if (!r.ok) throw new Error((await safeJson(r)).detail || r.statusText);
+  return r.json();
 }
+async function safeJson(r) { try { return await r.json(); } catch { return {}; } }
 
-async function selectRun(runId) {
-  currentRunId = runId;
-  if (pollTimer) clearInterval(pollTimer);
-  await renderRun(runId);
-  pollTimer = setInterval(async () => {
-    const data = await jget(`/api/runs/${runId}`);
-    if (data.status.state === "running") {
-      await renderRun(runId, data);
-    } else {
-      await renderRun(runId, data);
-      clearInterval(pollTimer);
-      refreshRunList();
-    }
-  }, 3000);
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-
-async function renderRun(runId, data) {
-  data = data || await jget(`/api/runs/${runId}`);
-  const s = data.status;
-  let html = `<p><b>${s.run_id}</b> — <span class="state state-${s.state}">${stateLabel(s.state)}</span>
-    &nbsp;<span class="muted">${s.message || ""}</span></p>`;
-
-  if (s.state === "running") {
-    const p = s.progress || {};
-    html += `<p class="muted">진행: ${p.done || 0} / ${p.total || 0}</p>`;
-  }
-
-  if (s.state === "awaiting_judge") {
-    html += `<pre>Claude Code에서 아래를 실행하세요:
-  workflows/judge_seq.js (BASE_DIR 세션 자동 감지, outputs/latest_session.txt 참고)
-
-완료되면 이 화면이 자동으로 "완료" 상태로 바뀝니다 (몇 초마다 자동 새로고침).</pre>`;
-  }
-
-  if (data.perf_groups && data.perf_groups.length) {
-    html += `<h3>속도 / 도구 일관성</h3>`;
-    html += renderTable(data.perf_groups, [
-      ["agent_id", "에이전트"], ["question", "질문"],
-      ["elapsed_median", "중위값(초)"], ["elapsed_avg", "평균(초)"],
-      ["tool_consistency_rate", "툴 일관성(%)"], ["tool_success_rate", "툴 성공률(%)"],
-      ["tools_always", "항상 사용 툴"], ["tools_sometimes", "가끔 사용 툴"],
-    ]);
-  }
-
-  if (data.judged && data.judged.length) {
-    html += `<h3>Judge 결과 (개별평가 / 비교)</h3>`;
-    const cols = Object.keys(data.judged[0]).map(k => [k, k]);
-    html += renderTable(data.judged, cols);
-  } else if (data.responses && data.responses.length) {
-    html += `<h3>에이전트 응답 (judge 전)</h3>`;
-    const cols = Object.keys(data.responses[0]).map(k => [k, k]);
-    html += renderTable(data.responses, cols);
-  }
-
-  $("#resultArea").innerHTML = html;
-}
-
 function renderTable(rows, cols) {
   const head = cols.map(([, label]) => `<th>${label}</th>`).join("");
-  const body = rows.map(r => `<tr>${cols.map(([key]) => `<td>${escapeHtml(String(r[key] ?? ""))}</td>`).join("")}</tr>`).join("");
+  const body = rows.map(r => `<tr>${cols.map(([key]) => `<td>${escapeHtml(r[key])}</td>`).join("")}</tr>`).join("");
   return `<div style="overflow-x:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const WIN_COLORS = ["#4f46e5", "#10b981", "#f59e0b", "#ec4899", "#6366f1"];
+
+// "평가 설정" 화면의 평가방식 체크박스 문구와 통일 — 평가결과 화면에는 영어 코드
+// 그대로(individual, regression_compare 등) 대신 이 한글 라벨로 표시한다.
+const EVAL_LABELS = {
+  speed: "속도측정",
+  tool_consistency: "사용 도구 일관성",
+  individual: "답변 품질 평가 (Judge 프롬프트)",
+  compare: "다른 agent와 답변 비교",
+  expected_match: "정답지(예상답변)와 비교",
+  regression_compare: "이전 응답과 비교 (회귀 테스트)",
+  hallucination_check: "할루시네이션 평가 (도구 결과 근거)",
+};
+function humanizeEvaluations(evaluations) {
+  return (evaluations || []).map(e => EVAL_LABELS[e] || e).join(", ");
+}
+
+// "a146"(레거시) / "146"(신규 orchestrator 선택) / "...@dev" 라벨을 foundation API
+// agent-directory에서 찾아 "한글이름 (영문이름)"으로 바꿔 보여준다 — 못 찾으면 원본 라벨 그대로.
+function agentLabelId(label) {
+  const base = String(label).split("@")[0];
+  const m = /^a?(\d+)$/.exec(base);
+  return m ? m[1] : null;
+}
+function makeAgentHumanizer(dirProd, dirDev) {
+  function lookup(label) {
+    if (!label) return null;
+    const isDev = String(label).includes("@dev");
+    const dir = isDev ? dirDev : dirProd;
+    const id = agentLabelId(label);
+    return id && dir ? dir[id] : null;
+  }
+  function humanize(label) {
+    const info = lookup(label);
+    return info ? `${info.display_name} (${info.name})` : label;
+  }
+  // 실행 제목처럼 짧게 보여줘야 하는 자리용 — 영문 이름 없이 한글 표시명만.
+  humanize.short = function (label) {
+    const info = lookup(label);
+    return info ? info.display_name : label;
+  };
+  return humanize;
+}
+function humanizeAgentLabels(labels, humanize) {
+  return (labels || []).map(humanize).join(", ");
+}
+// run_id는 "{YYYYMMDD_HHMMSS}_{agent라벨(들)}" 형태로 만들어진다 — 시각 부분은
+// 그대로 두고 뒤의 raw agent 라벨만 사람이 읽을 수 있는 표시명으로 바꿔서 보여준다
+// (실제 run_id 자체나 링크/다운로드 경로는 건드리지 않고, 화면에 보이는 제목만 대체).
+function humanizeRunTitle(runId, agents, humanize) {
+  const m = /^(\d{8}_\d{6})_/.exec(runId || "");
+  if (!m || !agents || !agents.length) return runId;
+  const names = agents.map(a => humanize.short(a)).join("_");
+  return `${m[1]}_${names}`;
+}
+async function loadAgentDirectories() {
+  const [dirProd, dirDev] = await Promise.all([
+    jget("/api/agent-directory?environment=prod").catch(() => ({})),
+    jget("/api/agent-directory?environment=dev").catch(() => ({})),
+  ]);
+  return makeAgentHumanizer(dirProd, dirDev);
+}
+
+function scoreBarRow(label, avg, weight, maxScore) {
+  const pct = Math.max(0, Math.min(100, (avg / maxScore) * 100));
+  return `
+    <tr>
+      <td style="white-space:nowrap">${escapeHtml(label)}</td>
+      <td style="min-width:12rem">
+        <div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%"></div></div>
+      </td>
+      <td style="text-align:right">${avg}</td>
+      <td style="text-align:right">${weight ? weight + "%" : "-"}</td>
+    </tr>`;
+}
+
+function winBar(counts, humanize) {
+  const show = l => escapeHtml(humanize ? humanize(l) : l);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (!total) return "";
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const segs = entries.map(([label, n], i) => {
+    const pct = (n / total) * 100;
+    return `<div class="winbar-seg" style="width:${pct}%; background:${WIN_COLORS[i % WIN_COLORS.length]}" title="${show(label)}: ${n}건"></div>`;
+  }).join("");
+  const legend = entries.map(([label, n], i) =>
+    `<span class="muted" style="margin-right:1rem"><span style="display:inline-block;width:.7rem;height:.7rem;border-radius:2px;background:${WIN_COLORS[i % WIN_COLORS.length]};margin-right:.3rem;vertical-align:middle"></span>${show(label)}: ${n}건 (${Math.round(n / total * 100)}%)</span>`
+  ).join("");
+  return `<div class="winbar-track">${segs}</div><p style="margin-top:.3rem">${legend}</p>`;
+}
+
+function reviewerCommentHtml(runId, reviewerComment) {
+  const has = reviewerComment && reviewerComment.text;
+  return `
+    <div id="reviewerCommentBox">
+      <h3>✍️ 평가자 총평</h3>
+      <div id="reviewerCommentView" style="${has ? "" : "display:none"}">
+        <div class="panel panel-note">
+          <b class="ptitle">${has ? escapeHtml(reviewerComment.updated_by || "-") + " · " + escapeHtml(reviewerComment.updated_at || "") : ""}</b>
+          <span id="reviewerCommentText" style="white-space:pre-wrap">${has ? escapeHtml(reviewerComment.text) : ""}</span>
+        </div>
+        <button type="button" class="secondary" id="reviewerCommentEditBtn">수정</button>
+      </div>
+      <div id="reviewerCommentEdit" style="${has ? "display:none" : ""}">
+        <textarea id="reviewerCommentInput" rows="3" placeholder="이 평가에 대한 총평을 직접 입력하세요 (LLM 총평과 별개로 기록/공유됩니다).">${has ? escapeHtml(reviewerComment.text) : ""}</textarea>
+        <button type="button" id="reviewerCommentSaveBtn">저장</button>
+        ${has ? `<button type="button" class="secondary" id="reviewerCommentCancelBtn">취소</button>` : ""}
+        <span id="reviewerCommentMsg" class="muted"></span>
+      </div>
+    </div>`;
+}
+
+function bindReviewerComment(runId) {
+  const box = $("#reviewerCommentBox");
+  if (!box) return;
+  const viewEl = $("#reviewerCommentView", box);
+  const editEl = $("#reviewerCommentEdit", box);
+  const editBtn = $("#reviewerCommentEditBtn", box);
+  const cancelBtn = $("#reviewerCommentCancelBtn", box);
+  const saveBtn = $("#reviewerCommentSaveBtn", box);
+  if (editBtn) editBtn.addEventListener("click", () => { viewEl.style.display = "none"; editEl.style.display = "block"; });
+  if (cancelBtn) cancelBtn.addEventListener("click", () => { editEl.style.display = "none"; viewEl.style.display = "block"; });
+  saveBtn.addEventListener("click", async () => {
+    const text = $("#reviewerCommentInput", box).value.trim();
+    if (!text) { $("#reviewerCommentMsg", box).textContent = "내용을 입력하세요."; return; }
+    $("#reviewerCommentMsg", box).textContent = "저장 중...";
+    try {
+      await jpatch(`/api/runs/${runId}/reviewer-comment`, { text, updated_by: actor() });
+      router();
+    } catch (e) { $("#reviewerCommentMsg", box).textContent = "오류: " + e.message; }
+  });
+}
+
+// config.py의 PERF_FAST_THRESHOLD/PERF_SLOW_THRESHOLD와 동일한 값 — 속도체크 기준을
+// 바꾸면 여기도 함께 갱신해야 한다 (API로 노출하지 않아 프론트에 그대로 복제해둠).
+const PERF_FAST_THRESHOLD = 30;
+const PERF_SLOW_THRESHOLD = 60;
+
+function gateDot(status) {
+  const color = { good: "#10b981", warn: "#f59e0b", bad: "#ef4444", na: "#8886" }[status] || "#8886";
+  return `<span style="display:inline-block;width:.8rem;height:.8rem;border-radius:50%;background:${color}" title="${status}"></span>`;
+}
+
+function winRateFor(counts, label) {
+  const total = Object.values(counts || {}).reduce((a, b) => a + b, 0);
+  if (!total) return null;
+  return { rate: Math.round((counts[label] || 0) / total * 1000) / 10, total };
+}
+
+// 배포 게이트로 쓸 수 있는 한눈에 보는 요약 표 — 실제로 측정/채점된 항목만 표시하고,
+// 이번 실행에서 선택하지 않은 평가방식(예: 속도측정 안 함)은 행 자체를 만들지 않는다.
+function renderGateSummary(sm, ps, s, humanize) {
+  const rows = [];
+
+  if (sm && sm.weighted_avg != null) {
+    const v = sm.weighted_avg;
+    rows.push(["⭐ 답변 품질", `${v} / 5`, v >= 4 ? "good" : v >= 3 ? "warn" : "bad", `평가 ${sm.total}건 기준`]);
+  }
+  if (sm && sm.expected_match_avg != null) {
+    const v = sm.expected_match_avg;
+    rows.push(["📝 정답지 부합도", `${v} / 5`, v >= 4 ? "good" : v >= 3 ? "warn" : "bad", `평가 ${sm.expected_match_summary.total}건 기준`]);
+  }
+  if (sm && sm.hallucination_avg != null) {
+    const v = sm.hallucination_avg;
+    rows.push(["🕵️ 할루시네이션(도구 근거)", `${v} / 5`, v >= 4 ? "good" : v >= 3 ? "warn" : "bad", `평가 ${sm.hallucination_summary.total}건 기준`]);
+  }
+  if (ps && ps.avg_tool_success_rate != null) {
+    const v = ps.avg_tool_success_rate;
+    rows.push(["⚙️ 도구 성공률", `${v}%`, v >= 90 ? "good" : v >= 70 ? "warn" : "bad", ""]);
+  }
+  if (ps && ps.avg_tool_consistency_rate != null) {
+    const v = ps.avg_tool_consistency_rate;
+    rows.push(["🔄 도구 일관성", `${v}%`, v >= 90 ? "good" : v >= 70 ? "warn" : "bad", ps.single_run_only ? "반복 1회뿐이라 참고용" : ""]);
+  }
+  if (ps && ps.avg_elapsed != null) {
+    const v = ps.avg_elapsed;
+    rows.push(["🚀 응답 속도", `${v}초`, v <= PERF_FAST_THRESHOLD ? "good" : v <= PERF_SLOW_THRESHOLD ? "warn" : "bad", ""]);
+  }
+  if (sm && sm.compare_counts && Object.keys(sm.compare_counts).length > 1) {
+    const primary = (s.agents || [])[0];
+    const wr = winRateFor(sm.compare_counts, primary);
+    if (wr) rows.push(["🏆 비교 (다른 agent)", `${wr.rate}% 우세`, wr.rate >= 60 ? "good" : wr.rate >= 40 ? "warn" : "bad", `${escapeHtml(humanize(primary))} 기준 · 총 ${wr.total}건`]);
+  }
+  if (sm && sm.prev_compare_counts && Object.keys(sm.prev_compare_counts).length > 0) {
+    const primary = (s.agents || [])[0];
+    const wr = winRateFor(sm.prev_compare_counts, primary);
+    if (wr) {
+      const pass = wr.rate >= 50;
+      rows.push(["📈 회귀 테스트", pass ? "PASS" : "FAIL", pass ? "good" : "bad", `이전 응답 대비 ${wr.rate}% 우세 · 총 ${wr.total}건`]);
+    }
+  }
+
+  if (!rows.length) return "";
+  return `<div style="overflow-x:auto"><table>
+      <thead><tr><th>평가 방식</th><th>결과</th><th>상태</th><th>비고</th></tr></thead>
+      <tbody>${rows.map(([area, result, status, note]) => `
+        <tr><td>${area}</td><td><b>${escapeHtml(result)}</b></td><td>${gateDot(status)}</td><td class="muted">${note}</td></tr>`).join("")}</tbody>
+    </table></div>`;
+}
+
+function renderJudgedSummary(sm, runId, humanize) {
+  let html = `<h2>📊 평가 상세</h2>`;
+  const lc = sm.llm_commentary || {};
+
+  // 1. 총평 (LLM as a judge)
+  if (lc.overall) {
+    html += `<h3>총평 (LLM Judge)</h3><div class="panel panel-note">${escapeHtml(lc.overall)}</div>`;
+  }
+
+  // 1.1 평가 목적 대비 판단 (LLM) — 평가 목적을 입력한 경우에만 존재
+  if (lc.goal_assessment) {
+    html += `<h3>🎯 평가 목적 대비 판단</h3><div class="panel panel-note">${escapeHtml(lc.goal_assessment)}</div>`;
+  }
+
+  // 2. LLM Judge 점수 (항목별)
+  if (sm.criteria && sm.criteria.length) {
+    html += `<h3>LLM Judge 점수</h3>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>항목</th><th>분포</th><th style="text-align:right">평균 점수</th><th style="text-align:right">가중치</th></tr></thead>
+        <tbody>${sm.criteria.map(c => scoreBarRow(c.key, c.avg, c.weight, 5)).join("")}</tbody>
+      </table></div>
+      <p style="margin-top:.5rem"><b>가중 평균(weighted_total): ${sm.weighted_avg ?? "-"} / 5</b>
+      ${sm.expected_match_avg != null ? ` &nbsp;·&nbsp; 정답지 부합도 평균: ${sm.expected_match_avg} / 5` : ""}
+      ${sm.hallucination_avg != null ? ` &nbsp;·&nbsp; 도구 근거 부합도 평균: ${sm.hallucination_avg} / 5` : ""}
+      &nbsp;·&nbsp; 평가 건수: ${sm.total}건</p>`;
+  }
+
+  // 3. 강점 (LLM, 없으면 결정론적 strengths로 대체)
+  if (lc.strengths) {
+    html += `<h3>강점</h3><div class="panel panel-success"><b class="ptitle">LLM Judge 코멘트</b>${escapeHtml(lc.strengths)}</div>`;
+  } else if (sm.strengths && sm.strengths.length) {
+    html += `<h3>강점 / 약점</h3><ul>${sm.strengths.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
+  }
+
+  // 4. 약점 (LLM) + 키워드 빈도 + 최저점 상세 사례
+  if (lc.weaknesses) {
+    html += `<h3>약점</h3><div class="panel panel-error"><b class="ptitle">LLM Judge 코멘트</b>${escapeHtml(lc.weaknesses)}</div>`;
+  }
+
+  if (sm.common_issues && sm.common_issues.length) {
+    html += `<p><b>가장 많이 지적된 문제 (저점 코멘트 키워드 빈도, 참고용)</b></p>
+      <ul style="list-style:none; padding:0">
+        ${sm.common_issues.map(ci => `
+          <li style="margin-bottom:.5rem">
+            <span class="badge" style="background:#ef444422; color:#b91c1c">${escapeHtml(ci.phrase)} · ${ci.count}회</span>
+            ${ci.criterion ? `<span class="muted" style="margin-left:.5rem">${escapeHtml(ci.criterion)}${ci.query ? " · 예: " + escapeHtml(ci.query) : ""}</span>` : ""}
+          </li>`).join("")}
+      </ul>
+      <p class="muted" style="margin-top:-.3rem">※ LLM 추가 호출 없이, 낮은 점수(2점 이하) 코멘트에서 반복 등장한 문구를 빈도순으로 집계한 근사치입니다.</p>`;
+  }
+
+  if (sm.weaknesses && sm.weaknesses.length) {
+    html += `<h4>약점 상세 사례 (최저점 ${sm.weaknesses.length}건)</h4>` + renderTable(sm.weaknesses.map(w => ({ ...w, score: `${w.score}점` })), [
+      ["query", "질문"], ["criterion", "약점 항목"], ["score", "점수"], ["comment", "judge 코멘트"],
+    ]);
+  }
+
+  // 5. 비교 결과 (다른 agent 대비 / 이전 응답 대비) + LLM 코멘트 + 상대가 더 나은 사례
+  const hasCompare = sm.compare_counts && Object.keys(sm.compare_counts).length > 1;
+  const hasPrev = sm.prev_compare_counts && Object.keys(sm.prev_compare_counts).length > 0;
+  if (hasCompare) {
+    html += `<h3>비교 결과 (다른 agent 대비)</h3>${winBar(sm.compare_counts, humanize)}`;
+  }
+  if (hasPrev) {
+    html += `<h3>비교 결과 (이전 응답 대비 — 회귀 테스트)</h3>${winBar(sm.prev_compare_counts, humanize)}`;
+  }
+  if ((hasCompare || hasPrev) && lc.compare) {
+    html += `<div class="panel panel-note"><b class="ptitle">LLM Judge 코멘트</b>${escapeHtml(lc.compare)}</div>`;
+  }
+  if (sm.prev_compare_losses && sm.prev_compare_losses.length) {
+    html += `<h4>이전 응답이 더 나은 사례 (${sm.prev_compare_losses.length}건)</h4>` + renderTable(sm.prev_compare_losses, [
+      ["query", "질문"], ["analysis", "judge 비교분석"],
+    ]);
+  }
+  if (sm.compare_losses && sm.compare_losses.length) {
+    html += `<h4>다른 agent가 더 나은 사례 (${sm.compare_losses.length}건)</h4>` + renderTable(sm.compare_losses.map(r => ({ ...r, winner: humanize ? humanize(r.winner) : r.winner })), [
+      ["query", "질문"], ["winner", "우세 agent"], ["analysis", "judge 비교분석"],
+    ]);
+  }
+
+  // 6. 정답지 비교 결과 (expected_match)
+  if (sm.expected_match_summary) {
+    const em = sm.expected_match_summary;
+    const distTotal = Object.values(em.distribution).reduce((a, b) => a + b, 0) || 1;
+    html += `<h3>정답지 비교 결과 (expected_match)</h3>
+      <p>${em.summary_lines.map(escapeHtml).join("<br>")}</p>
+      <div class="winbar-track">
+        ${["5", "4", "3", "2", "1"].map((s, i) => {
+          const n = em.distribution[s] || 0;
+          const pct = (n / distTotal) * 100;
+          return pct ? `<div class="winbar-seg" style="width:${pct}%; background:${WIN_COLORS[i % WIN_COLORS.length]}" title="${s}점: ${n}건"></div>` : "";
+        }).join("")}
+      </div>
+      <p style="margin-top:.3rem">
+        ${["5", "4", "3", "2", "1"].map((s, i) => `<span class="muted" style="margin-right:1rem"><span style="display:inline-block;width:.7rem;height:.7rem;border-radius:2px;background:${WIN_COLORS[i % WIN_COLORS.length]};margin-right:.3rem;vertical-align:middle"></span>${s}점: ${em.distribution[s] || 0}건</span>`).join("")}
+      </p>
+      ${em.lowest && em.lowest.length ? `
+        <h4 style="margin-top:1rem">정답지와 부합도가 낮은 사례 (최저점 ${em.lowest.length}건)</h4>
+        ${renderTable(em.lowest.map(w => ({ ...w, score: `${w.score}점` })), [
+          ["query", "질문"], ["score", "점수"], ["expected", "기대 정답"], ["comment", "judge 코멘트"],
+        ])}` : ""}`;
+  }
+
+  // 7. 할루시네이션 평가 결과 (hallucination_check) — 도구 조회 원문 근거 여부
+  if (sm.hallucination_summary) {
+    const hc = sm.hallucination_summary;
+    const hcTotal = Object.values(hc.distribution).reduce((a, b) => a + b, 0) || 1;
+    html += `<h3>할루시네이션 평가 결과 (hallucination_check)</h3>
+      <p>${hc.summary_lines.map(escapeHtml).join("<br>")}</p>
+      <div class="winbar-track">
+        ${["5", "4", "3", "2", "1"].map((s, i) => {
+          const n = hc.distribution[s] || 0;
+          const pct = (n / hcTotal) * 100;
+          return pct ? `<div class="winbar-seg" style="width:${pct}%; background:${WIN_COLORS[i % WIN_COLORS.length]}" title="${s}점: ${n}건"></div>` : "";
+        }).join("")}
+      </div>
+      <p style="margin-top:.3rem">
+        ${["5", "4", "3", "2", "1"].map((s, i) => `<span class="muted" style="margin-right:1rem"><span style="display:inline-block;width:.7rem;height:.7rem;border-radius:2px;background:${WIN_COLORS[i % WIN_COLORS.length]};margin-right:.3rem;vertical-align:middle"></span>${s}점: ${hc.distribution[s] || 0}건</span>`).join("")}
+      </p>
+      ${hc.lowest && hc.lowest.length ? `
+        <h4 style="margin-top:1rem">할루시네이션 의심 사례 (최저점 ${hc.lowest.length}건)</h4>
+        ${renderTable(hc.lowest.map(w => ({ ...w, score: `${w.score}점` })), [
+          ["query", "질문"], ["score", "점수"], ["comment", "judge 코멘트"], ["reference", "참조 근거 (도구/문서/영역)"],
+        ])}` : ""}`;
+  }
+
+  if (sm.no_tool_count != null) {
+    html += `<p class="muted" style="margin-top:.6rem">도구 미사용: ${sm.no_tool_count}건 / ${sm.total}건</p>`;
+  }
+
+  return html;
+}
+
+// 데이터셋의 분류 컬럼(법령/유형 등)별로 채점 결과를 나눠 보는 섹션. 어떤 컬럼이
+// 그룹핑 기준으로 쓸 수 있는지는 데이터셋마다 달라서 서버가 combined_judged.csv에서
+// 자동 인식한 목록(/groupable-columns)을 그대로 셀렉트 옵션으로 쓴다.
+async function renderGroupBreakdownSelectorHtml(runId) {
+  let columns = [];
+  try {
+    columns = await jget(`/api/runs/${runId}/groupable-columns`);
+  } catch (e) {
+    return "";
+  }
+  if (!columns || !columns.length) return "";
+  return `<h3>🗂️ 카테고리별 결과</h3>
+    <p class="muted">데이터셋의 분류 컬럼(예: 법령, 유형) 기준으로 채점 결과를 나눠 봅니다.</p>
+    <label>기준 컬럼: <select id="groupByColumn">${columns.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}</select></label>
+    <div id="groupBreakdownArea" style="margin-top:.6rem"></div>`;
+}
+
+function bindGroupBreakdown(runId, s, humanize) {
+  const sel = $("#groupByColumn");
+  if (!sel) return;
+  const load = async () => {
+    const area = $("#groupBreakdownArea");
+    area.innerHTML = `<p class="muted">불러오는 중...</p>`;
+    try {
+      const bd = await jget(`/api/runs/${runId}/breakdown?group_by=${encodeURIComponent(sel.value)}`);
+      area.innerHTML = renderGroupBreakdownTable(bd, s, humanize);
+    } catch (e) {
+      area.innerHTML = `<p class="muted">불러오기 실패: ${escapeHtml(e.message)}</p>`;
+    }
+  };
+  sel.addEventListener("change", load);
+  load();
+}
+
+function renderGroupBreakdownTable(bd, s, humanize) {
+  const primary = (s.agents || [])[0];
+  const entries = Object.entries(bd.groups || {});
+  if (!entries.length) return `<p class="muted">그룹핑할 데이터가 없습니다.</p>`;
+  const rows = entries.map(([key, g]) => {
+    const cmpWr = winRateFor(g.compare_counts, primary);
+    const prevWr = winRateFor(g.prev_compare_counts, primary);
+    return [
+      escapeHtml(key),
+      `${g.total}건`,
+      g.weighted_avg != null ? `${g.weighted_avg} / 5` : "-",
+      cmpWr ? `${cmpWr.rate}% 우세 (${escapeHtml(humanize ? humanize(primary) : primary)} 기준 · 총 ${cmpWr.total}건)` : "-",
+      g.expected_match_avg != null ? `${g.expected_match_avg} / 5` : "-",
+      g.hallucination_avg != null ? `${g.hallucination_avg} / 5` : "-",
+      prevWr ? `${prevWr.rate}% 우세 (총 ${prevWr.total}건)` : "-",
+    ];
+  });
+  return `<div style="overflow-x:auto"><table>
+      <thead><tr><th>${escapeHtml(bd.column)}</th><th>건수</th><th>가중 평균</th><th>비교 승률(다른 agent)</th><th>정답지 부합도</th><th>할루시네이션(도구 근거)</th><th>회귀 승률(이전 응답)</th></tr></thead>
+      <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>`;
+}
+
+function renderPerfSummary(ps, perfGroups, humanize) {
+  let html = `<h2>⏱️ 속도 / 도구 일관성</h2>`;
+  const lc = (ps && ps.llm_commentary) || {};
+
+  if (ps) {
+    html += `
+      <table>
+        <tbody>
+          <tr><th style="width:220px">평균 응답시간</th><td>${ps.avg_elapsed}초</td></tr>
+          <tr><th>중위값 평균</th><td>${ps.avg_median_elapsed}초</td></tr>
+          ${ps.avg_tool_consistency_rate != null ? `<tr><th>도구 일관성 평균</th><td>${ps.avg_tool_consistency_rate}%${ps.single_run_only ? ` <span class="muted">(반복 1회뿐이라 참고용)</span>` : ""}</td></tr>` : ""}
+          ${ps.avg_tool_success_rate != null ? `<tr><th>도구 성공률 평균</th><td>${ps.avg_tool_success_rate}%</td></tr>` : ""}
+          <tr><th>질문 건수</th><td>${ps.total_questions}건</td></tr>
+        </tbody>
+      </table>`;
+
+    if (lc.overall) {
+      html += `<div class="panel panel-note"><b class="ptitle">LLM Judge 총평</b>${escapeHtml(lc.overall)}</div>`;
+    } else {
+      html += `<p>${ps.summary_lines.map(escapeHtml).join("<br>")}</p>`;
+    }
+
+    if (lc.slow) {
+      html += `<div class="panel panel-error"><b class="ptitle">느린 질문 — LLM 코멘트</b>${escapeHtml(lc.slow)}</div>`;
+    }
+    if (ps.slowest && ps.slowest.length) {
+      html += `<h4>응답시간이 긴 질문 (상위 ${ps.slowest.length}건)</h4>` + renderTable(ps.slowest, [
+        ["question", "질문"], ["elapsed_avg", "평균(초)"], ["elapsed_median", "중위값(초)"],
+      ]);
+    }
+
+    if (lc.tools) {
+      html += `<div class="panel panel-note"><b class="ptitle">도구 사용 — LLM 코멘트</b>${escapeHtml(lc.tools)}</div>`;
+    }
+    if (ps.low_success && ps.low_success.length) {
+      html += `<h4>도구 성공률이 낮은 질문 (${ps.low_success.length}건)</h4>` + renderTable(ps.low_success, [
+        ["question", "질문"], ["tool_success_rate", "도구 성공률(%)"],
+      ]);
+    }
+    if (ps.least_consistent && ps.least_consistent.length) {
+      html += `<h4>도구 사용 일관성이 낮은 질문 (${ps.least_consistent.length}건)</h4>` + renderTable(ps.least_consistent, [
+        ["question", "질문"], ["tool_consistency_rate", "일관성(%)"], ["tools_always", "항상 사용"], ["tools_sometimes", "가끔 사용"],
+      ]);
+    }
+  }
+
+  html += `
+    <details style="margin-top:1rem">
+      <summary style="cursor:pointer; font-weight:600">질문별 상세 (${perfGroups.length}건) 펼쳐보기</summary>
+      <div style="margin-top:.6rem">${renderTable(perfGroups.map(r => ({ ...r, agent_id: humanize ? humanize(r.agent_id) : r.agent_id })), [
+        ["agent_id", "에이전트"], ["question", "질문"],
+        ["elapsed_median", "중위값(초)"], ["elapsed_avg", "평균(초)"],
+        ["tool_consistency_rate", "툴 일관성(%)"], ["tool_success_rate", "툴 성공률(%)"],
+        ["tools_always", "항상 사용 툴"], ["tools_sometimes", "가끔 사용 툴"],
+      ])}</div>
+    </details>`;
+
+  return html;
+}
+
+function renderAgentCostSummary(cs, humanize) {
+  let html = `<h2>💰 에이전트 응답 비용</h2>
+    <p class="muted">에이전트(foundation API)가 질문에 답하며 실제로 쓴 비용입니다 — 아래 "Judge 채점 비용"과는 완전히 별개의 지표이며, 서로 섞어서 보면 안 됩니다. Judge 채점 비용은 이 평가를 채점하는 Claude judge 모델(Haiku 등)의 비용으로, 이 화면에서는 별도로 관리됩니다 (평가 실행 시 Claude Code 세션에서 확인).</p>`;
+
+  if (!cs.available) {
+    html += `<p class="muted">${escapeHtml(cs.note || "데이터 없음")}</p>`;
+    return html;
+  }
+
+  const cols = new Set();
+  Object.values(cs.per_agent).forEach(a => Object.keys(a.usage_sum || {}).forEach(k => cols.add(k)));
+  const colList = [...cols];
+  const rows = Object.entries(cs.per_agent).map(([label, a]) => ({
+    agent: humanize ? humanize(label) : label,
+    priced: `${a.priced_calls} / ${a.total_calls}건`,
+    ...Object.fromEntries(colList.map(c => [c, a.usage_sum[c] ?? "-"])),
+  }));
+  html += renderTable(rows, [["agent", "에이전트"], ["priced", "비용 데이터 있는 응답"], ...colList.map(c => [c, c])]);
+  return html;
+}
+
+const USD_KRW_RATE = 1500; // 원-달러 환율 고정 가정치 — 실시간 환율 아님, 대략적인 원화 감을 잡기 위한 값.
+
+function renderJudgeCostSummary(jc) {
+  let html = `<h2>💵 Judge 채점 비용</h2>
+    <p class="muted">이 평가 자체를 채점한 Claude judge 모델(${jc ? escapeHtml(jc.model) : "Haiku 등"})의 비용입니다 — 위 "에이전트 응답 비용"과는 완전히 별개의 지표입니다. judge_seq.js/judge_parallel.js는 Claude Code 워크플로우로 실행되므로, 사용량은 그 워크플로우를 실행한 세션이 완료 후 직접 기록해야 합니다 (자동 계측 불가).</p>`;
+
+  if (!jc) {
+    html += `<p class="muted">아직 기록된 값이 없습니다.</p>`;
+    return html;
+  }
+
+  const isPrecise = jc.estimate_usd != null;
+  const costRow = isPrecise
+    ? `<tr><th>추정 비용 (USD)</th><td>$${jc.estimate_usd}</td></tr>`
+    : `<tr><th>추정 비용 (USD)</th><td>$${jc.estimate_low_usd} ~ $${jc.estimate_high_usd}</td></tr>`;
+  const krwRow = isPrecise
+    ? `<tr class="cost-krw-row"><th>추정 비용 (KRW, 환율 1,500원 기준)</th><td class="cost-krw-value">₩${Math.round(jc.estimate_usd * USD_KRW_RATE).toLocaleString()}</td></tr>`
+    : `<tr class="cost-krw-row"><th>추정 비용 (KRW, 환율 1,500원 기준)</th><td class="cost-krw-value">₩${Math.round(jc.estimate_low_usd * USD_KRW_RATE).toLocaleString()} ~ ₩${Math.round(jc.estimate_high_usd * USD_KRW_RATE).toLocaleString()}</td></tr>`;
+  const usageRows = isPrecise ? `
+        <tr><th>입력 토큰</th><td>${jc.usage.input_tokens.toLocaleString()}</td></tr>
+        <tr><th>캐시 라이트 토큰</th><td>${jc.usage.cache_creation_input_tokens.toLocaleString()}</td></tr>
+        <tr><th>캐시 리드 토큰</th><td>${jc.usage.cache_read_input_tokens.toLocaleString()}</td></tr>
+        <tr><th>출력 토큰</th><td>${jc.usage.output_tokens.toLocaleString()}</td></tr>` : "";
+
+  html += `
+    <p class="muted">※ 원화 환산은 원-달러 환율 <b>1,500원</b> 기준(고정 가정치, 실시간 환율 아님)입니다.${isPrecise ? " 서브에이전트 트랜스크립트의 실제 usage(입력/캐시라이트/캐시리드/출력) 합산 기준 정확한 금액입니다." : ""}</p>
+    <div style="overflow-x:auto"><table>
+      <tbody>
+        <tr><th style="width:220px">총 토큰</th><td>${jc.tokens.toLocaleString()}</td></tr>
+        ${usageRows}
+        ${costRow}
+        ${krwRow}
+        ${jc.duration_ms != null ? `<tr><th>소요 시간</th><td>${Math.round(jc.duration_ms / 60000)}분</td></tr>` : ""}
+        ${jc.agent_count != null ? `<tr><th>호출 수</th><td>${jc.agent_count}건</td></tr>` : ""}
+        <tr><th>기록</th><td>${escapeHtml(jc.updated_by || "-")} · ${escapeHtml(jc.updated_at || "-")}</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted">${escapeHtml(jc.note || "")}</p>`;
+  return html;
+}
+function actor() { return $("#actorName").value.trim(); }
+$("#actorName").value = localStorage.getItem("zf_actor") || "";
+$("#actorName").addEventListener("input", () => localStorage.setItem("zf_actor", actor()));
+
+// ── 라우터 ──────────────────────────────────────────────────────────────────
+const routes = {
+  setup: renderSetupPage,
+  datasets: renderDatasetsPage,
+  "judge-prompts": renderJudgePromptsPage,
+  "judge-models": renderJudgeModelsPage,
+  "agent-connectors": renderAgentConnectorsPage,
+  "eval-prompts": renderEvalPromptsPage,
+  results: renderResultsPage,
+};
+
+function parseHash() {
+  const h = (location.hash || "#setup").slice(1);
+  const [page, ...rest] = h.split("/");
+  return { page: page || "setup", param: rest.length ? decodeURIComponent(rest.join("/")) : null };
+}
+
+async function router() {
+  const { page, param } = parseHash();
+  $$("#topnav a").forEach(a => a.classList.toggle("active", a.dataset.page === page));
+  const fn = routes[page] || renderSetupPage;
+  $("#app").innerHTML = `<p class="muted">불러오는 중...</p>`;
+  try {
+    await fn(param);
+  } catch (e) {
+    $("#app").innerHTML = `<p style="color:#dc2626">오류: ${escapeHtml(e.message)}</p>`;
+  }
+}
+window.addEventListener("hashchange", router);
+document.addEventListener("DOMContentLoaded", router);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 1. 평가 설정
+// ═══════════════════════════════════════════════════════════════════════════
+async function renderSetupPage() {
+  const [limits, datasets, judgeSets, judgeModelsAll, environments, priorRuns, agentConnectors] = await Promise.all([
+    jget("/api/limits"), jget("/api/datasets?active_only=true"),
+    jget("/api/judge-sets"), jget("/api/judge-models"), jget("/api/environments"), jget("/api/runs"),
+    jget("/api/agent-connectors"),
+  ]);
+  // 평가 설정 화면에는 "활성" 상태인 judge 모델만 선택지로 노출한다 (여러 개 동시 활성 가능).
+  const judgeModels = judgeModelsAll.filter(m => m.active);
+  const baselineCandidates = priorRuns.filter(r => r.state === "done" || r.state === "awaiting_judge");
+  const ENV_LABELS = { prod: "운영 (foundation.zent.kr)", dev: "개발 (dev-foundation.zent.kr)" };
+  const CATEGORY_LABELS = {
+    business: "사업지원", common: "공통", finance: "금융", income_tax: "종합소득세",
+    legal: "법률", payroll: "급여/노무", real_estate: "부동산", security: "정보보안", test: "테스트",
+  };
+  const MAX_AGENTS = limits.max_agents || 3;
+  const CUSTOM_VALUE = "__custom__";
+  let orchestrators = [];
+
+  // foundation API(GET /api/agents)에서 활성 상태인 orchestrator만 가져와 선택지로 쓴다 —
+  // 숫자 agent_id를 직접 입력하지 않아도 되도록. 실패 시(네트워크 등) "직접 입력"만 남긴다.
+  async function loadOrchestrators(environment) {
+    try {
+      orchestrators = await jget(`/api/orchestrators?environment=${encodeURIComponent(environment)}`);
+    } catch (e) {
+      orchestrators = [];
+      return e;
+    }
+    return null;
+  }
+
+  function agentOptionsHtml({ includeNone } = {}) {
+    const opts = [];
+    opts.push(includeNone
+      ? `<option value="" selected>(사용 안 함)</option>`
+      : `<option value="" selected disabled>(선택하세요)</option>`);
+    orchestrators.forEach(a => opts.push(
+      `<option value="${a.id}">${escapeHtml(a.display_name)} (${escapeHtml(a.name)}) · ${escapeHtml(CATEGORY_LABELS[a.category] || a.category)}</option>`
+    ));
+    if (agentConnectors.length) {
+      opts.push(`<optgroup label="에이전트 연동 (다른 API 규격)">`);
+      agentConnectors.forEach(c => opts.push(
+        `<option value="${c.id}">${escapeHtml(c.display_name)} (${escapeHtml(c.response_mode)})</option>`
+      ));
+      opts.push(`</optgroup>`);
+    }
+    opts.push(`<option value="${CUSTOM_VALUE}">직접 입력 (숫자 agent_id)...</option>`);
+    return opts.join("");
+  }
+
+  function refreshAgentSelects() {
+    $("#primaryAgentSelect").innerHTML = agentOptionsHtml();
+    $$(".compareSelect").forEach(sel => { sel.innerHTML = agentOptionsHtml({ includeNone: true }); });
+  }
+
+  const orchestratorErr = await loadOrchestrators(environments[0] || "prod");
+
+  $("#app").innerHTML = `
+    <h2>1. 실행 설정</h2>
+    <fieldset>
+      <legend>이번 평가의 목적 (선택 — 히스토리로 남고 judge 총평 작성 시 참고됩니다)</legend>
+      <textarea id="purpose" rows="2" placeholder="예: sena 도구에 sena_law_search를 추가했음 — 답변 품질 저하 없이 비용 절감이 가능한지 확인"></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>환경 (에이전트가 dev에만 있을 수 있는 경우 전환)</legend>
+      <select id="environment">${environments.map(e => `<option value="${e}">${ENV_LABELS[e] || e}</option>`).join("")}</select>
+    </fieldset>
+
+    <fieldset>
+      <legend>평가 대상 에이전트 (대표 1개) <span class="muted" style="font-weight:400">— foundation API의 활성 orchestrator 목록</span></legend>
+      ${orchestratorErr ? `<p class="muted" style="color:#b91c1c">orchestrator 목록을 가져오지 못했습니다 (${escapeHtml(orchestratorErr.message)}) — 아래에서 "직접 입력"으로 agent_id를 입력하세요.</p>` : ""}
+      <select id="primaryAgentSelect">${agentOptionsHtml()}</select>
+      <input type="number" id="primaryAgentCustom" placeholder="agent_id 숫자" style="display:none; width:8rem">
+      <p style="margin:.5rem 0 0"><a class="link" href="#" id="suToggleLink">+ foundation.zent.kr이 아닌 새 에이전트 연동 등록</a></p>
+      <div id="suConnectorBox" style="display:none; margin-top:.6rem; padding-top:.6rem; border-top:1px solid #8884">
+        ${agentConnectorFormHtml("su")}
+        <button type="button" id="suCreateBtn">등록하고 이 평가에서 바로 사용</button>
+        <span id="suMsg" class="muted"></span>
+      </div>
+    </fieldset>
+
+    <fieldset id="evalFieldset">
+      <legend>평가 방식 (복수 선택 가능)</legend>
+
+      <div class="opt-card">
+        <label class="opt-card-head">
+          <input type="checkbox" value="speed">
+          <span class="opt-card-title">속도측정</span>
+        </label>
+        <div class="opt-card-detail" id="speedRepeatBox"><div class="opt-card-detail-inner"><div class="opt-card-detail-body">
+          <label>속도측정 반복 횟수 <input type="number" id="repeat" min="1" value="3" style="width:5rem"></label>
+        </div></div></div>
+      </div>
+
+      <div class="opt-card">
+        <label class="opt-card-head">
+          <input type="checkbox" value="tool_consistency">
+          <span class="opt-card-title">사용 도구 일관성</span>
+        </label>
+      </div>
+
+      <div class="opt-card">
+        <label class="opt-card-head">
+          <input type="checkbox" value="individual">
+          <span class="opt-card-title">답변 품질 평가 (Judge 프롬프트)</span>
+        </label>
+        <div class="opt-card-detail" id="judgePromptBox"><div class="opt-card-detail-inner"><div class="opt-card-detail-body">
+          <label>Judge 프롬프트</label>
+          <select id="judgeSet">
+            <option value="" selected disabled>(선택하세요)</option>
+            ${judgeSets.map(j => `<option value="${j}">${j}</option>`).join("")}
+          </select>
+        </div></div></div>
+      </div>
+
+      <div class="opt-card">
+        <label class="opt-card-head">
+          <input type="checkbox" value="compare">
+          <span class="opt-card-title">다른 agent와 답변 비교</span>
+        </label>
+        <div class="opt-card-detail" id="compareBox"><div class="opt-card-detail-inner"><div class="opt-card-detail-body">
+          <div class="field-row">
+            <label>비교 1</label>
+            <select class="compareSelect" data-slot="1">${agentOptionsHtml({ includeNone: true })}</select>
+            <input type="number" class="compareCustom" data-slot="1" placeholder="agent_id 숫자" style="display:none; width:8rem; margin-top:.4rem">
+          </div>
+          <div class="field-row" style="margin-bottom:0">
+            <label>비교 2 (선택)</label>
+            <select class="compareSelect" data-slot="2">${agentOptionsHtml({ includeNone: true })}</select>
+            <input type="number" class="compareCustom" data-slot="2" placeholder="agent_id 숫자" style="display:none; width:8rem; margin-top:.4rem">
+          </div>
+        </div></div></div>
+      </div>
+
+      <div class="opt-card">
+        <label class="opt-card-head">
+          <input type="checkbox" value="expected_match">
+          <span class="opt-card-title">정답지(예상답변)와 비교</span>
+        </label>
+      </div>
+
+      <div class="opt-card">
+        <label class="opt-card-head">
+          <input type="checkbox" value="hallucination_check">
+          <span>
+            <span class="opt-card-title">할루시네이션 평가 (도구 결과 근거)</span>
+            <span class="opt-card-desc">최종 응답이 실제 도구 조회 결과에 근거하는지 판단합니다 (정답지 비교와 무관하게 동작 — 별도 데이터셋 컬럼 불필요).</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="opt-card">
+        <label class="opt-card-head">
+          <input type="checkbox" value="regression_compare">
+          <span class="opt-card-title">이전 응답과 비교 (회귀 테스트)</span>
+        </label>
+        <div class="opt-card-detail" id="baselineBox"><div class="opt-card-detail-inner"><div class="opt-card-detail-body">
+          <label>기준으로 삼을 이전 실행</label>
+          <select id="baselineRun" style="max-width:32rem">
+            <option value="">(사용 안 함 — 데이터셋의 previous_answer 컬럼 사용)</option>
+            ${baselineCandidates.map(r => `<option value="${r.run_id}">${r.run_id} · ${(r.agents || []).join(",")} · ${(r.question_set || "").split("/").pop()}</option>`).join("")}
+          </select>
+          <p class="muted" style="margin:.4rem 0 0">선택하면 그 실행의 응답을 질의(질문 텍스트) 기준으로 자동 매칭해 이전 응답으로 사용합니다 — 데이터셋에 previous_answer 컬럼을 직접 준비할 필요가 없습니다.</p>
+        </div></div></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Judge 모델 (채점에 사용할 모델 — <a class="link" href="#judge-models">모델 관리</a>에서 등록/활성화)</legend>
+      ${judgeModels.length === 0 ? `<p class="muted" style="color:#b91c1c">활성화된 Judge 모델이 없습니다 — <a class="link" href="#judge-models">Judge 모델 관리</a>에서 먼저 등록/활성화하세요.</p>` : ""}
+      <select id="judgeModelSelect">
+        <option value="" selected disabled>(선택하세요)</option>
+        ${judgeModels.map(m => `<option value="${m.model}">${escapeHtml(m.display_name)} (${escapeHtml(m.provider || "-")})</option>`).join("")}
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <legend>데이터셋 (활성 상태만 표시 — <a class="link" href="#datasets">데이터셋 관리</a>에서 업로드/활성화)</legend>
+      <select id="questionSet">
+        <option value="" selected disabled>(선택하세요)</option>
+        ${datasets.map(q => `<option value="${q.file}">${q.filename} — ${q.name || q.filename} (${q.rows}건)</option>`).join("")}
+      </select>
+      <br><br>
+      <label>처리 건수 제한 (비워두면 전체): <input type="number" id="limit" min="1" style="width:6rem"></label>
+      <div id="columnMapBox" style="margin-top:.8rem; display:none">
+        <p class="muted" style="margin:0 0 .4rem">데이터셋 컬럼명이 표준 이름(query/expected_answer/previous_answer)과 다르면 여기서 매핑하세요.</p>
+        <div class="field-row"><label>질문 컬럼</label><select id="mapQueryCol"></select></div>
+        <div class="field-row" id="mapExpectedRow" style="display:none"><label>정답지 컬럼</label><select id="mapExpectedCol"></select></div>
+        <div class="field-row" id="mapPrevRow" style="display:none"><label>이전 응답 컬럼</label><select id="mapPrevCol"></select>
+          <span class="muted">(아래에서 "기준으로 삼을 이전 실행"을 선택하면 이 매핑 대신 그 실행의 응답이 쓰입니다)</span>
+        </div>
+      </div>
+      <div id="groupByBox" style="margin-top:.8rem; display:none">
+        <p class="muted" style="margin:0 0 .4rem" id="groupByHint">평가결과 화면의 "카테고리별 결과"에서 고를 수 있는 필드를 최대 3개까지 미리 선택하세요 (선택 안 하면 전체 컬럼이 후보로 노출됩니다).</p>
+        <div id="groupByChecks"></div>
+      </div>
+      <div id="questionPreview" class="muted" style="margin-top:.6rem"></div>
+    </fieldset>
+
+    <label class="opt"><input type="checkbox" id="sampleFirst" checked> 먼저 샘플 5개만 테스트</label>
+    <br><br>
+    <button id="runBtn">평가 시작</button>
+    <span id="runMsg" class="muted"></span>
+  `;
+
+  function bindAgentSelector(selectEl, customEl) {
+    selectEl.addEventListener("change", () => { customEl.style.display = selectEl.value === CUSTOM_VALUE ? "inline-block" : "none"; });
+  }
+  function readAgentSelector(selectEl, customEl) {
+    return selectEl.value === CUSTOM_VALUE ? customEl.value.trim() : selectEl.value;
+  }
+  bindAgentSelector($("#primaryAgentSelect"), $("#primaryAgentCustom"));
+  $$(".compareSelect").forEach(sel => bindAgentSelector(sel, $(`.compareCustom[data-slot="${sel.dataset.slot}"]`)));
+
+  bindAgentConnectorForm("su");
+  $("#suToggleLink").addEventListener("click", (e) => {
+    e.preventDefault();
+    const box = $("#suConnectorBox");
+    box.style.display = box.style.display === "none" ? "block" : "none";
+  });
+  $("#suCreateBtn").addEventListener("click", async () => {
+    const v = collectConnectorFormValues("su");
+    if (!v.display_name || !v.url) { $("#suMsg").textContent = "이름과 URL을 입력하세요."; return; }
+    try {
+      const created = await jpost("/api/agent-connectors", { ...v, created_by: actor() });
+      agentConnectors.push(created);
+      refreshAgentSelects();
+      bindAgentSelector($("#primaryAgentSelect"), $("#primaryAgentCustom"));
+      $("#primaryAgentSelect").value = created.id;
+      $("#suConnectorBox").style.display = "none";
+      $("#suMsg").textContent = "";
+    } catch (e) { $("#suMsg").textContent = "오류: " + e.message; }
+  });
+
+  $('input[value="compare"]').addEventListener("change", e => { $("#compareBox").classList.toggle("open", e.target.checked); });
+  $('input[value="regression_compare"]').addEventListener("change", e => { $("#baselineBox").classList.toggle("open", e.target.checked); });
+  $('input[value="individual"]').addEventListener("change", e => { $("#judgePromptBox").classList.toggle("open", e.target.checked); });
+  $('input[value="speed"]').addEventListener("change", e => { $("#speedRepeatBox").classList.toggle("open", e.target.checked); });
+
+  $("#environment").addEventListener("change", async () => {
+    await loadOrchestrators($("#environment").value);
+    refreshAgentSelects();
+    bindAgentSelector($("#primaryAgentSelect"), $("#primaryAgentCustom"));
+    $$(".compareSelect").forEach(sel => bindAgentSelector(sel, $(`.compareCustom[data-slot="${sel.dataset.slot}"]`)));
+  });
+
+  function fillColumnSelect(selectEl, columns, preferred) {
+    const options = columns.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    selectEl.innerHTML = options;
+    if (preferred && columns.includes(preferred)) selectEl.value = preferred;
+  }
+  function updateColumnMapVisibility() {
+    const evaluations = $$('#evalFieldset input[type=checkbox]:checked').map(el => el.value);
+    $("#mapExpectedRow").style.display = evaluations.includes("expected_match") ? "block" : "none";
+    $("#mapPrevRow").style.display = evaluations.includes("regression_compare") ? "block" : "none";
+  }
+  function renderGroupByChecks(columns) {
+    const roleCols = new Set(["query", "expected_answer", "previous_answer"]);
+    const candidates = columns.filter(c => !roleCols.has(c));
+    if (!candidates.length) { $("#groupByBox").style.display = "none"; $("#groupByChecks").innerHTML = ""; return; }
+    $("#groupByHint").innerHTML = `이 데이터셋에서 <b>${candidates.map(c => escapeHtml(c)).join(", ")}</b> 컬럼을 카테고리 필드로 쓸 수 있습니다 — 평가결과 화면의 "카테고리별 결과"에 노출할 필드를 아래에서 최대 3개까지 선택하세요 (선택 안 하면 전체가 후보로 노출됩니다).`;
+    $("#groupByChecks").innerHTML = candidates.map(c => `
+      <label class="opt"><input type="checkbox" class="groupByCheck" value="${escapeHtml(c)}"> ${escapeHtml(c)}</label>
+    `).join("");
+    $$(".groupByCheck").forEach(cb => cb.addEventListener("change", () => {
+      const checked = $$(".groupByCheck").filter(el => el.checked);
+      if (checked.length > 3) {
+        cb.checked = false;
+        alert("카테고리별 결과 필드는 최대 3개까지 선택할 수 있습니다.");
+      }
+    }));
+    $("#groupByBox").style.display = "block";
+  }
+  async function loadPreview() {
+    const file = $("#questionSet").value;
+    if (!file) { $("#questionPreview").innerHTML = ""; $("#columnMapBox").style.display = "none"; $("#groupByBox").style.display = "none"; return; }
+    const filename = file.split("/").pop();
+    try {
+      const data = await jget(`/api/datasets/${encodeURIComponent(filename)}/preview?n=5`);
+      $("#questionPreview").innerHTML = `<p class="muted">${data.file} · 전체 ${data.total}건 중 미리보기 ${data.rows.length}건</p>` +
+        renderTable(data.rows, data.columns.map(c => [c, c]));
+      fillColumnSelect($("#mapQueryCol"), data.columns, "query");
+      fillColumnSelect($("#mapExpectedCol"), data.columns, "expected_answer");
+      fillColumnSelect($("#mapPrevCol"), data.columns, "previous_answer");
+      $("#columnMapBox").style.display = "block";
+      updateColumnMapVisibility();
+      renderGroupByChecks(data.columns);
+    } catch (e) { $("#questionPreview").textContent = "미리보기 오류: " + e.message; }
+  }
+  $("#questionSet").addEventListener("change", loadPreview);
+  $('input[value="expected_match"]').addEventListener("change", updateColumnMapVisibility);
+  $('input[value="regression_compare"]').addEventListener("change", updateColumnMapVisibility);
+  if (datasets.length) await loadPreview();
+
+  const SAMPLE_SIZE = 5;
+  $("#runBtn").addEventListener("click", async () => {
+    const primary = readAgentSelector($("#primaryAgentSelect"), $("#primaryAgentCustom"));
+    const evaluations = $$('#evalFieldset input[type=checkbox]:checked').map(el => el.value);
+    const questionSet = $("#questionSet").value;
+    const limitVal = $("#limit").value;
+    const repeat = parseInt($("#repeat").value || "3", 10);
+    const judgeSet = $("#judgeSet").value;
+
+    if (!primary || !/^[\w.:-]+$/.test(primary)) { $("#runMsg").textContent = "평가 대상 에이전트를 선택하거나 숫자 agent_id를 입력하세요."; return; }
+
+    let runAgents = [primary];
+    if (evaluations.includes("compare")) {
+      const compareAgents = $$(".compareSelect").map(sel => readAgentSelector(sel, $(`.compareCustom[data-slot="${sel.dataset.slot}"]`))).filter(Boolean);
+      runAgents = Array.from(new Set([primary, ...compareAgents]));
+      if (runAgents.length < 2) { $("#runMsg").textContent = "답변 비교는 비교 에이전트를 최소 1개 선택하세요."; return; }
+    }
+    if (runAgents.length > MAX_AGENTS) { $("#runMsg").textContent = `에이전트는 최대 ${MAX_AGENTS}개까지 선택할 수 있습니다.`; return; }
+    if (evaluations.length === 0) { $("#runMsg").textContent = "평가 방식을 1개 이상 선택하세요."; return; }
+    if (!questionSet) { $("#runMsg").textContent = "데이터셋을 선택하세요."; return; }
+    if (!$("#judgeModelSelect").value) { $("#runMsg").textContent = "Judge 모델을 선택하세요."; return; }
+    const needsJudgeSet = ["individual", "compare", "regression_compare"].some(e => evaluations.includes(e));
+    if (needsJudgeSet && !judgeSet) { $("#runMsg").textContent = "답변 품질 평가/다른 agent와 비교/이전 응답과 비교는 Judge 프롬프트를 선택해야 합니다."; return; }
+
+    const wantedLimit = limitVal ? parseInt(limitVal, 10) : null;
+    const isSample = $("#sampleFirst").checked;
+    const baselineRunId = evaluations.includes("regression_compare") ? ($("#baselineRun").value || null) : null;
+    const fullConfig = {
+      agents: runAgents, question_set: questionSet, limit: wantedLimit,
+      evaluations, repeat, judge_set: judgeSet, judge_agent: runAgents[0], created_by: actor(),
+      environment: $("#environment").value, baseline_run_id: baselineRunId,
+      judge_model: $("#judgeModelSelect").value,
+      purpose: $("#purpose").value.trim(),
+      query_column: $("#mapQueryCol").value || null,
+      expected_answer_column: evaluations.includes("expected_match") ? ($("#mapExpectedCol").value || null) : null,
+      previous_answer_column: (evaluations.includes("regression_compare") && !baselineRunId) ? ($("#mapPrevCol").value || null) : null,
+      group_by_columns: $$(".groupByCheck").filter(el => el.checked).map(el => el.value),
+    };
+    const submitConfig = isSample ? { ...fullConfig, limit: fullConfig.limit ? Math.min(fullConfig.limit, SAMPLE_SIZE) : SAMPLE_SIZE } : fullConfig;
+
+    $("#runBtn").disabled = true;
+    $("#runMsg").textContent = "실행 요청 중...";
+    try {
+      const res = await jpost("/api/runs", submitConfig);
+      sessionStorage.setItem(`zf_run_meta_${res.run_id}`, JSON.stringify({ isSample, fullConfig }));
+      location.hash = `#results/${res.run_id}`;
+    } catch (e) {
+      $("#runMsg").textContent = "오류: " + e.message;
+    } finally {
+      $("#runBtn").disabled = false;
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 2. 데이터셋 관리
+// ═══════════════════════════════════════════════════════════════════════════
+async function renderDatasetsPage(filename) {
+  if (filename) return renderDatasetDetail(filename);
+
+  const datasets = await jget("/api/datasets");
+  $("#app").innerHTML = `
+    <h2>데이터셋 관리</h2>
+    <fieldset>
+      <legend>신규 업로드 (.csv)</legend>
+      <div class="panel panel-note" style="margin-bottom:.8rem">
+        <b class="ptitle">필수/선택 컬럼 안내 — 아래 이름은 고정입니다 (다른 이름을 쓰면 인식되지 않습니다)</b>
+        <table style="margin-top:.4rem">
+          <thead><tr><th>컬럼명</th><th>필요 여부</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td><code>query</code></td><td><b>필수</b></td><td>에이전트에게 답변을 요청할 질문</td></tr>
+            <tr><td><code>expected_answer</code></td><td>선택 (정답지 비교 평가 시 필수)</td><td>정답지(예상답변)와 비교 평가를 쓰려면 있어야 함 — 없으면 실행 자체가 거부됩니다</td></tr>
+            <tr><td><code>previous_answer</code></td><td>선택 (이전 응답과 비교 평가 시 필수)</td><td>회귀 테스트용 이전 응답 — 대신 평가 설정에서 "기준으로 삼을 이전 실행"을 선택해도 자동으로 채워집니다</td></tr>
+          </tbody>
+        </table>
+        <p class="muted" style="margin:.5rem 0 0">그 외 컬럼(예: 법령, 유형, category 등)은 자유롭게 추가해도 되며, 평가결과 화면에서 그 컬럼 기준으로 결과를 나눠 볼 수 있습니다.</p>
+      </div>
+      <div class="field-row"><label>이름 (선택)</label><input type="text" id="dsName" placeholder="비워두면 파일명 사용"></div>
+      <div class="field-row"><label>설명 (선택)</label><input type="text" id="dsDesc"></div>
+      <input type="file" id="dsUpload" accept=".csv">
+      <span id="dsUploadMsg" class="muted"></span>
+    </fieldset>
+    <h3>목록 (${datasets.length}건)</h3>
+    <div id="dsList"></div>
+  `;
+  $("#dsList").innerHTML = datasets.map(d => `
+    <div class="list-item" data-file="${d.filename}">
+      <b>${escapeHtml(d.name || d.filename)}</b>
+      <span class="badge ${d.active ? "badge-on" : "badge-off"}">${d.active ? "활성" : "비활성"}</span>
+      &nbsp;<span class="muted">${d.filename} · ${d.rows}건 · 등록: ${d.created_by || "-"} (${d.created_at || "-"}) · 수정: ${d.updated_by || "-"} (${d.updated_at || "-"})</span>
+    </div>`).join("") || `<p class="muted">업로드된 데이터셋이 없습니다.</p>`;
+  $$(".list-item", $("#dsList")).forEach(el => el.addEventListener("click", () => { location.hash = `#datasets/${encodeURIComponent(el.dataset.file)}`; }));
+
+  $("#dsUpload").addEventListener("change", async () => {
+    const file = $("#dsUpload").files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("created_by", actor());
+    fd.append("name", $("#dsName").value.trim());
+    fd.append("description", $("#dsDesc").value.trim());
+    $("#dsUploadMsg").textContent = "업로드 중...";
+    try {
+      const r = await fetch("/api/datasets/upload", { method: "POST", body: fd });
+      if (!r.ok) throw new Error((await safeJson(r)).detail || r.statusText);
+      const data = await r.json();
+      location.hash = `#datasets/${encodeURIComponent(data.filename)}`;
+    } catch (e) {
+      $("#dsUploadMsg").textContent = "오류: " + e.message;
+    }
+  });
+}
+
+async function renderDatasetDetail(filename) {
+  const d = await jget(`/api/datasets/${encodeURIComponent(filename)}`);
+  $("#app").innerHTML = `
+    <p><a class="link" href="#datasets">&larr; 목록으로</a></p>
+    <h2>${escapeHtml(d.name || d.filename)} <span class="badge ${d.active ? "badge-on" : "badge-off"}">${d.active ? "활성" : "비활성"}</span></h2>
+    <p class="muted">${d.filename} · ${d.total}건 · 컬럼: ${d.columns.join(", ")}</p>
+    <p class="muted">등록: ${d.created_by || "-"} (${d.created_at || "-"}) · 최종수정: ${d.updated_by || "-"} (${d.updated_at || "-"})</p>
+
+    <fieldset>
+      <legend>메타데이터</legend>
+      <div class="field-row"><label>이름</label><input type="text" id="metaName" value="${escapeHtml(d.name || "")}"></div>
+      <div class="field-row"><label>설명</label><input type="text" id="metaDesc" value="${escapeHtml(d.description || "")}"></div>
+      <label class="opt"><input type="checkbox" id="metaActive" ${d.active ? "checked" : ""}> 활성화</label>
+      <br><br>
+      <button id="saveMetaBtn">메타데이터 저장</button>
+      <button class="danger" id="deleteBtn">삭제</button>
+      <a class="link" href="/api/datasets/${encodeURIComponent(filename)}/download" style="margin-left:1rem">다운로드</a>
+      <span id="metaMsg" class="muted"></span>
+    </fieldset>
+
+    <h3>데이터 (${d.rows.length}건 — 각 행 펼쳐서 확인/편집)</h3>
+    <div id="rowsTable"></div>
+  `;
+
+  $("#saveMetaBtn").addEventListener("click", async () => {
+    $("#metaMsg").textContent = "저장 중...";
+    try {
+      await jpatch(`/api/datasets/${encodeURIComponent(filename)}`, {
+        name: $("#metaName").value.trim(), description: $("#metaDesc").value.trim(),
+        active: $("#metaActive").checked, updated_by: actor(),
+      });
+      $("#metaMsg").textContent = "저장됨.";
+    } catch (e) { $("#metaMsg").textContent = "오류: " + e.message; }
+  });
+
+  $("#deleteBtn").addEventListener("click", async () => {
+    if (!confirm(`${filename} 데이터셋을 삭제할까요? 되돌릴 수 없습니다.`)) return;
+    try { await jdel(`/api/datasets/${encodeURIComponent(filename)}`); location.hash = "#datasets"; }
+    catch (e) { $("#metaMsg").textContent = "오류: " + e.message; }
+  });
+
+  const cols = d.columns;
+
+  function rowCardHtml(row, i) {
+    return `
+      <div class="ds-row" data-idx="${i}">
+        <div class="ds-row-head">
+          <span class="ds-row-num">#${i + 1}</span>
+          <span class="ds-row-status muted" data-role="status"></span>
+          <span class="ds-row-spacer"></span>
+          <button type="button" class="ds-save-btn" data-role="save" disabled>저장</button>
+          <button type="button" class="ds-del-btn" data-role="delete" title="이 행 삭제">삭제</button>
+        </div>
+        ${cols.map(c => `
+          <div class="ds-field">
+            <label>${escapeHtml(c)}</label>
+            <textarea data-col="${escapeHtml(c)}" rows="3">${escapeHtml(row[c])}</textarea>
+          </div>`).join("")}
+      </div>`;
+  }
+
+  function renderRows() {
+    $("#rowsTable").innerHTML = d.rows.map((row, i) => rowCardHtml(row, i)).join("")
+      || `<p class="muted">행이 없습니다.</p>`;
+
+    $$(".ds-row", $("#rowsTable")).forEach(card => {
+      const saveBtn = $('[data-role="save"]', card);
+      const statusEl = $('[data-role="status"]', card);
+      const textareas = $$("textarea[data-col]", card);
+
+      textareas.forEach(ta => {
+        ta.dataset.original = ta.value;
+        ta.addEventListener("input", () => {
+          const dirty = ta.value !== ta.dataset.original;
+          const anyDirty = textareas.some(t => t.value !== t.dataset.original);
+          saveBtn.disabled = !anyDirty;
+          saveBtn.classList.toggle("dirty", anyDirty);
+          if (anyDirty) statusEl.textContent = "수정됨 (저장 안 함)";
+          else statusEl.textContent = "";
+        });
+      });
+
+      saveBtn.addEventListener("click", async () => {
+        const idx = parseInt(card.dataset.idx, 10);
+        const values = {};
+        textareas.forEach(ta => { values[ta.dataset.col] = ta.value; });
+        saveBtn.disabled = true;
+        statusEl.textContent = "저장 중...";
+        try {
+          await jpatch(`/api/datasets/${encodeURIComponent(filename)}/rows/${idx}`, { values, updated_by: actor() });
+          textareas.forEach(ta => { ta.dataset.original = ta.value; });
+          saveBtn.classList.remove("dirty");
+          statusEl.textContent = "저장됨";
+          setTimeout(() => { if (statusEl.textContent === "저장됨") statusEl.textContent = ""; }, 1500);
+        } catch (e) {
+          saveBtn.disabled = false;
+          statusEl.textContent = "오류: " + e.message;
+        }
+      });
+
+      $('[data-role="delete"]', card).addEventListener("click", async () => {
+        const idx = parseInt(card.dataset.idx, 10);
+        if (!confirm(`#${idx + 1}번 행을 삭제할까요? 되돌릴 수 없습니다.`)) return;
+        try {
+          await jdel(`/api/datasets/${encodeURIComponent(filename)}/rows/${idx}?updated_by=${encodeURIComponent(actor())}`);
+          d.rows.splice(idx, 1);
+          renderRows();
+        } catch (e) { alert("삭제 오류: " + e.message); }
+      });
+    });
+  }
+  renderRows();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 3. Judge 프롬프트 관리
+// ═══════════════════════════════════════════════════════════════════════════
+async function renderJudgePromptsPage(setId) {
+  if (setId === "__new__") return renderJudgePromptNew();
+  if (setId) return renderJudgePromptDetail(setId);
+
+  const sets = await jget("/api/judge-prompts");
+  $("#app").innerHTML = `
+    <h2>Judge 프롬프트 관리</h2>
+    <p><a class="link" href="#judge-prompts/__new__">+ 새 Judge 프롬프트 만들기</a></p>
+    <h3>목록 (${sets.length}건)</h3>
+    <div id="jpList"></div>
+  `;
+  $("#jpList").innerHTML = sets.map(s => `
+    <div class="list-item" data-id="${s.id}">
+      <b>${s.id}</b> <span class="badge ${s.active ? "badge-on" : "badge-off"}">${s.active ? "활성" : "비활성"}</span>
+      &nbsp;<span class="muted">기준 ${s.individual.length}개 · 비교기준 ${(s.compare || []).length}개 · 등록: ${s.created_by || "-"} · 수정: ${s.updated_by || "-"} (${s.updated_at || "-"})</span>
+    </div>`).join("") || `<p class="muted">등록된 judge-set이 없습니다.</p>`;
+  $$(".list-item", $("#jpList")).forEach(el => el.addEventListener("click", () => { location.hash = `#judge-prompts/${encodeURIComponent(el.dataset.id)}`; }));
+}
+
+// 신규 Judge 프롬프트 등록 — 기존 상세 화면과 동일한 구조화 편집 UI(항목별 가중치/판단기준을
+// 사람이 입력)를 재사용한다. individual/compare를 JSON 배열로 직접 업로드하던 이전 방식은
+// 사람이 관리하기 어려워 제거했다 — 신규 등록도 별도 페이지에서 목록 편집과 동일한 화면으로.
+async function renderJudgePromptNew() {
+  const criteria = [{ key: "", weight: 0, label: "", rubric: "" }];
+
+  $("#app").innerHTML = `
+    <p><a class="link" href="#judge-prompts">&larr; 목록으로</a></p>
+    <h2>새 Judge 프롬프트 만들기</h2>
+
+    <fieldset>
+      <legend>judge-set 식별자</legend>
+      <div class="field-row"><label>주제 (topic)</label><input type="text" id="jpNewTopic" placeholder="예: 종소세"></div>
+      <div class="field-row"><label>버전 (version)</label><input type="text" id="jpNewVersion" placeholder="예: v3"></div>
+      <p class="muted" style="margin:0">두 값을 합쳐 "{주제}_{버전}" 형태의 id로 등록됩니다 (예: 종소세_v3).</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>평가 서두 지침 <span class="muted" style="font-weight:400">(모든 항목에 공통 적용)</span></legend>
+      <textarea id="jpNewIntro" rows="4" placeholder="예: 당신은 세무 전문 AI 에이전트의 답변 품질을 평가하는 전문가입니다..."></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>항목별 가중치 &amp; 상세 판단 기준 <span id="jpNewWeightSum" class="jp-weight-pill">가중치 합계: 0%</span></legend>
+      <div id="jpNewCriteriaList"></div>
+      <button type="button" id="jpNewAddCriterion" class="secondary">+ 항목 추가</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>출력 형식 안내문 <span class="muted" style="font-weight:400">(JSON 템플릿은 항목 키 기준으로 자동 생성됩니다)</span></legend>
+      <textarea id="jpNewFooter" rows="3" placeholder="예: 반드시 아래 JSON 형식으로만 답하십시오."></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>비교(compare) 판단 기준 <span class="muted" style="font-weight:400">(다른 agent/이전 응답과 비교할 때 사용, 선택)</span></legend>
+      <textarea id="jpNewCompareSystem" rows="6" placeholder="비교 평가 시 적용할 기준 (비워두면 나중에 추가 가능)"></textarea>
+    </fieldset>
+
+    <button id="jpNewCreateBtn">등록</button>
+    <span id="jpNewCreateMsg" class="muted"></span>
+  `;
+
+  function criterionRowHtml(c, idx) {
+    return `
+      <div class="jp-criterion" data-idx="${idx}">
+        <div class="jp-criterion-head">
+          <span class="jp-criterion-num">${idx + 1}</span>
+          <div class="field-row jp-key-field"><label>항목 키</label><input type="text" class="jp-key" value="${escapeHtml(c.key)}" placeholder="예: 세무정보_정확도"></div>
+          <div class="field-row jp-weight-field"><label>가중치(%)</label><input type="number" class="jp-weight" min="0" max="100" value="${c.weight}"></div>
+          <button type="button" class="jp-remove" title="이 항목 삭제">삭제</button>
+        </div>
+        <div class="field-row"><label>축약 설명 (선택, 괄호 안에 표시됨)</label><input type="text" class="jp-label" value="${escapeHtml(c.label || "")}"></div>
+        <div class="field-row"><label>상세 판단 기준 (점수별 설명)</label><textarea class="jp-rubric" rows="6" placeholder="5점: ...&#10;4점: ...&#10;3점: ...&#10;2점: ...&#10;1점: ...">${escapeHtml(c.rubric || "")}</textarea></div>
+      </div>`;
+  }
+  function renderCriteriaList() {
+    $("#jpNewCriteriaList").innerHTML = criteria.map((c, i) => criterionRowHtml(c, i)).join("");
+    $$(".jp-remove", $("#jpNewCriteriaList")).forEach((btn, i) => btn.addEventListener("click", () => {
+      criteria.splice(i, 1);
+      renderCriteriaList();
+      updateWeightSum();
+    }));
+    $$(".jp-weight", $("#jpNewCriteriaList")).forEach(inp => inp.addEventListener("input", updateWeightSum));
+  }
+  function updateWeightSum() {
+    const sum = $$(".jp-weight", $("#jpNewCriteriaList")).reduce((s2, inp) => s2 + (Number(inp.value) || 0), 0);
+    const el = $("#jpNewWeightSum");
+    el.textContent = `가중치 합계: ${sum}%`;
+    el.classList.toggle("jp-weight-pill-ok", sum === 100);
+    el.classList.toggle("jp-weight-pill-bad", sum !== 100);
+  }
+  renderCriteriaList();
+  updateWeightSum();
+
+  $("#jpNewAddCriterion").addEventListener("click", () => {
+    criteria.push({ key: "", weight: 0, label: "", rubric: "" });
+    renderCriteriaList();
+    updateWeightSum();
+  });
+
+  $("#jpNewCreateBtn").addEventListener("click", async () => {
+    const topic = $("#jpNewTopic").value.trim();
+    const version = $("#jpNewVersion").value.trim();
+    if (!topic || !version) { $("#jpNewCreateMsg").textContent = "주제/버전을 입력하세요."; return; }
+    if (!$("#jpNewIntro").value.trim()) { $("#jpNewCreateMsg").textContent = "평가 서두 지침을 입력하세요."; return; }
+
+    const rows = $$(".jp-criterion", $("#jpNewCriteriaList"));
+    const newCriteria = rows.map(row => ({
+      key: $(".jp-key", row).value.trim(),
+      weight: Number($(".jp-weight", row).value) || 0,
+      label: $(".jp-label", row).value.trim(),
+      rubric: $(".jp-rubric", row).value,
+    }));
+    if (newCriteria.length === 0 || newCriteria.some(c => !c.key)) { $("#jpNewCreateMsg").textContent = "항목을 1개 이상 추가하고, 항목 키를 모두 입력하세요."; return; }
+    const sum = newCriteria.reduce((s2, c) => s2 + c.weight, 0);
+    if (sum !== 100 && !confirm(`가중치 합계가 ${sum}%입니다 (100% 아님). 그대로 등록할까요?`)) return;
+
+    $("#jpNewCreateBtn").disabled = true;
+    $("#jpNewCreateMsg").textContent = "등록 중...";
+    try {
+      const rec = await jpost("/api/judge-prompts/structured", {
+        topic, version, intro: $("#jpNewIntro").value, criteria: newCriteria,
+        footer_instructions: $("#jpNewFooter").value,
+        compare_system: $("#jpNewCompareSystem").value, created_by: actor(),
+      });
+      location.hash = `#judge-prompts/${encodeURIComponent(rec.id)}`;
+    } catch (e) {
+      $("#jpNewCreateBtn").disabled = false;
+      $("#jpNewCreateMsg").textContent = "오류: " + e.message;
+    }
+  });
+}
+
+async function renderJudgePromptDetail(setId) {
+  const ed = await jget(`/api/judge-prompts/${encodeURIComponent(setId)}/editable`);
+  const s = ed.record;
+
+  const historyHtml = () => {
+    const hist = (s.history || []).slice().reverse();
+    return hist.length ? hist.map(h => `
+      <details class="jp-history-item">
+        <summary><span class="jp-history-time">${h.changed_at || "-"}</span><span class="muted">${h.changed_by || "-"}</span><span class="muted jp-history-tag">열람 전용</span></summary>
+        <pre>${escapeHtml(JSON.stringify(h.snapshot, null, 2))}</pre>
+      </details>`).join("") : `<p class="muted">변경 이력이 없습니다.</p>`;
+  };
+
+  if (!ed.editable) {
+    // v1(개별 judge 여러 개) 형식 — 구조화 편집 UI 대상이 아니라 기존 raw JSON 편집으로 대체.
+    $("#app").innerHTML = `
+      <p><a class="link" href="#judge-prompts">&larr; 목록으로</a></p>
+      <h2>${s.id} <span class="badge ${s.active ? "badge-on" : "badge-off"}">${s.active ? "활성" : "비활성"}</span></h2>
+      <p class="muted">주제: ${s.topic} · 버전: ${s.version} · 등록: ${s.created_by || "-"} (${s.created_at || "-"}) · 최종수정: ${s.updated_by || "-"} (${s.updated_at || "-"})</p>
+      <p class="muted">※ 이 judge-set은 항목별 단일 가중치(v1) 형식이라 구조화 편집 UI를 지원하지 않습니다 — JSON으로 직접 편집하세요.</p>
+      <fieldset><legend>평가 기준 (individual, JSON)</legend>
+        <textarea id="editIndividual" rows="16">${escapeHtml(JSON.stringify(s.individual, null, 2))}</textarea>
+      </fieldset>
+      <fieldset><legend>비교 기준 (compare, JSON)</legend>
+        <textarea id="editCompare" rows="6">${escapeHtml(JSON.stringify(s.compare || [], null, 2))}</textarea>
+      </fieldset>
+      <label class="opt"><input type="checkbox" id="editActive" ${s.active ? "checked" : ""}> 활성화</label>
+      <br><br>
+      <button id="jpSaveBtn">저장 (변경 전 상태는 히스토리에 보관)</button>
+      <button class="danger" id="jpDeleteBtn">삭제</button>
+      <span id="jpDetailMsg" class="muted"></span>
+      <h3>히스토리 (${(s.history || []).length}건)</h3>
+      <div id="jpHistory">${historyHtml()}</div>
+    `;
+    $("#jpSaveBtn").addEventListener("click", async () => {
+      let individual, compare;
+      try {
+        individual = JSON.parse($("#editIndividual").value);
+        compare = JSON.parse($("#editCompare").value);
+      } catch (e) { $("#jpDetailMsg").textContent = "JSON 파싱 오류: " + e.message; return; }
+      try {
+        await jpatch(`/api/judge-prompts/${encodeURIComponent(setId)}`, {
+          individual, compare, active: $("#editActive").checked, updated_by: actor(),
+        });
+        router();
+      } catch (e) { $("#jpDetailMsg").textContent = "오류: " + e.message; }
+    });
+    $("#jpDeleteBtn").addEventListener("click", async () => {
+      if (!confirm(`${setId} judge-set을 삭제할까요?`)) return;
+      try { await jdel(`/api/judge-prompts/${encodeURIComponent(setId)}`); location.hash = "#judge-prompts"; }
+      catch (e) { $("#jpDetailMsg").textContent = "오류: " + e.message; }
+    });
+    return;
+  }
+
+  const criteria = ed.criteria;
+  const weightSum = criteria.reduce((sum, c) => sum + Number(c.weight || 0), 0);
+
+  $("#app").innerHTML = `
+    <p><a class="link" href="#judge-prompts">&larr; 목록으로</a></p>
+    <div class="jp-title-row">
+      <h2 style="margin:0">${s.id}</h2>
+      <span class="badge ${s.active ? "badge-on" : "badge-off"}">${s.active ? "활성" : "비활성"}</span>
+    </div>
+    <p class="muted">주제: ${s.topic} · 버전: ${s.version} · 등록: ${s.created_by || "-"} (${s.created_at || "-"})</p>
+    <p class="jp-lastmod">최종수정: ${s.updated_by || "-"} · ${s.updated_at || "-"}</p>
+    ${!ed.parse_ok ? `<div class="panel panel-error"><b class="ptitle">구조 인식 불완전</b>기존 system 텍스트에서 항목 구조를 완전히 인식하지 못해 일부 항목이 비어있을 수 있습니다 — 저장하면 아래 입력값 기준으로 새로 만들어집니다.</div>` : ""}
+
+    <fieldset>
+      <legend>평가 서두 지침 <span class="muted" style="font-weight:400">(모든 항목에 공통 적용)</span></legend>
+      <textarea id="jpIntro" rows="4">${escapeHtml(ed.intro)}</textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>항목별 가중치 &amp; 상세 판단 기준 <span id="jpWeightSum" class="jp-weight-pill">가중치 합계: ${weightSum}%</span></legend>
+      <div id="jpCriteriaList"></div>
+      <button type="button" id="jpAddCriterion" class="secondary">+ 항목 추가</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>출력 형식 안내문 <span class="muted" style="font-weight:400">(JSON 템플릿은 항목 키 기준으로 자동 생성됩니다)</span></legend>
+      <textarea id="jpFooter" rows="3">${escapeHtml(ed.footer_instructions)}</textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>비교(compare) 판단 기준</legend>
+      <textarea id="jpCompareSystem" rows="6">${escapeHtml(ed.compare_system)}</textarea>
+    </fieldset>
+
+    <label class="opt"><input type="checkbox" id="jpActive" ${s.active ? "checked" : ""}> 활성화</label>
+
+    <div class="jp-actions">
+      <button id="jpSaveBtn">저장</button>
+      <span class="muted" style="font-size:.8rem">변경 전 상태는 히스토리에 보관됩니다 (열람만 가능, 되돌리기는 새로 저장해야 함)</span>
+      <span class="jp-actions-spacer"></span>
+      <button class="danger" id="jpDeleteBtn">삭제</button>
+    </div>
+    <p id="jpDetailMsg" class="muted"></p>
+
+    <h3>히스토리 (${(s.history || []).length}건)</h3>
+    <div id="jpHistory">${historyHtml()}</div>
+  `;
+
+  function criterionRowHtml(c, idx) {
+    return `
+      <div class="jp-criterion" data-idx="${idx}">
+        <div class="jp-criterion-head">
+          <span class="jp-criterion-num">${idx + 1}</span>
+          <div class="field-row jp-key-field"><label>항목 키</label><input type="text" class="jp-key" value="${escapeHtml(c.key)}"></div>
+          <div class="field-row jp-weight-field"><label>가중치(%)</label><input type="number" class="jp-weight" min="0" max="100" value="${c.weight}"></div>
+          <button type="button" class="jp-remove" title="이 항목 삭제">삭제</button>
+        </div>
+        <div class="field-row"><label>축약 설명 (선택, 괄호 안에 표시됨)</label><input type="text" class="jp-label" value="${escapeHtml(c.label || "")}"></div>
+        <div class="field-row"><label>상세 판단 기준 (점수별 설명)</label><textarea class="jp-rubric" rows="6">${escapeHtml(c.rubric || "")}</textarea></div>
+      </div>`;
+  }
+
+  function renderCriteriaList() {
+    $("#jpCriteriaList").innerHTML = criteria.map((c, i) => criterionRowHtml(c, i)).join("");
+    $$(".jp-remove", $("#jpCriteriaList")).forEach((btn, i) => btn.addEventListener("click", () => {
+      criteria.splice(i, 1);
+      renderCriteriaList();
+      updateWeightSum();
+    }));
+    $$(".jp-weight", $("#jpCriteriaList")).forEach(inp => inp.addEventListener("input", updateWeightSum));
+  }
+  function updateWeightSum() {
+    const sum = $$(".jp-weight", $("#jpCriteriaList")).reduce((s2, inp) => s2 + (Number(inp.value) || 0), 0);
+    const el = $("#jpWeightSum");
+    el.textContent = `가중치 합계: ${sum}%`;
+    el.classList.toggle("jp-weight-pill-ok", sum === 100);
+    el.classList.toggle("jp-weight-pill-bad", sum !== 100);
+  }
+  renderCriteriaList();
+  updateWeightSum();
+
+  $("#jpAddCriterion").addEventListener("click", () => {
+    criteria.push({ key: "새_항목", weight: 0, label: "", rubric: "" });
+    renderCriteriaList();
+    updateWeightSum();
+  });
+
+  $("#jpSaveBtn").addEventListener("click", async () => {
+    const rows = $$(".jp-criterion", $("#jpCriteriaList"));
+    const newCriteria = rows.map(row => ({
+      key: $(".jp-key", row).value.trim(),
+      weight: Number($(".jp-weight", row).value) || 0,
+      label: $(".jp-label", row).value.trim(),
+      rubric: $(".jp-rubric", row).value,
+    }));
+    if (newCriteria.some(c => !c.key)) { $("#jpDetailMsg").textContent = "항목 키를 모두 입력하세요."; return; }
+    const sum = newCriteria.reduce((s2, c) => s2 + c.weight, 0);
+    if (sum !== 100 && !confirm(`가중치 합계가 ${sum}%입니다 (100% 아님). 그대로 저장할까요?`)) return;
+
+    try {
+      await jput(`/api/judge-prompts/${encodeURIComponent(setId)}/structured`, {
+        key: ed.key, intro: $("#jpIntro").value, criteria: newCriteria,
+        footer_instructions: $("#jpFooter").value,
+        compare_system: $("#jpCompareSystem").value, compare_key: ed.compare_key,
+        active: $("#jpActive").checked, updated_by: actor(),
+      });
+      router();
+    } catch (e) { $("#jpDetailMsg").textContent = "오류: " + e.message; }
+  });
+
+  $("#jpDeleteBtn").addEventListener("click", async () => {
+    if (!confirm(`${setId} judge-set을 삭제할까요?`)) return;
+    try { await jdel(`/api/judge-prompts/${encodeURIComponent(setId)}`); location.hash = "#judge-prompts"; }
+    catch (e) { $("#jpDetailMsg").textContent = "오류: " + e.message; }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 4. Judge 모델 관리
+// ═══════════════════════════════════════════════════════════════════════════
+async function renderJudgeModelsPage() {
+  const models = await jget("/api/judge-models");
+
+  $("#app").innerHTML = `
+    <h2>Judge 모델 관리</h2>
+    <p class="muted">judge 채점에 사용할 모델. 활성화된 모델은 여러 개를 동시에 켜둘 수 있으며, 평가 설정 화면에는 활성 상태인 모델만 선택지로 나타납니다. 제공사·모델이름·API 키를 직접 입력해 등록합니다 — 나중에 Anthropic 외 다른 제공사의 API를 추가로 등록할 수 있도록 범용 형태입니다.</p>
+    <fieldset>
+      <legend>신규 등록</legend>
+      <div class="field-row"><label>제공사 (provider)</label><input type="text" id="jmProvider" placeholder="예: anthropic, openai, google"></div>
+      <div class="field-row"><label>모델 이름</label><input type="text" id="jmModel" placeholder="예: haiku, gpt-4o, gemini-2.5-pro"></div>
+      <div class="field-row"><label>표시 이름 (선택, 비워두면 자동 생성)</label><input type="text" id="jmDisplayName" placeholder="예: Claude Haiku 4.5"></div>
+      <div class="field-row"><label>API 키 (선택)</label><input type="password" id="jmApiKey" placeholder="이 제공사 호출에 쓸 API 키" autocomplete="new-password"></div>
+      <p class="muted" style="margin:0 0 .6rem">API 키는 저장 후 목록에서 마스킹된 값(끝 4자리)으로만 표시되며 다시 그대로 조회되지 않습니다. 현재는 등록/관리 화면만 제공되며, 실제 채점 호출에 API 키를 사용하는 기능은 아직 구현되어 있지 않습니다.</p>
+      <button id="jmCreateBtn">등록</button>
+      <span id="jmMsg" class="muted"></span>
+    </fieldset>
+    <h3>목록</h3>
+    <div id="jmList"></div>
+  `;
+
+  function renderList() {
+    const today = new Date().toISOString().slice(0, 10);
+    $("#jmList").innerHTML = models.map(m => {
+      const expired = m.expires_at && m.expires_at < today;
+      return `
+      <div class="list-item" style="cursor:default" data-id="${m.id}">
+        <b>${escapeHtml(m.display_name)}</b> <span class="muted">(${escapeHtml(m.provider || "-")} · ${escapeHtml(m.model)})</span>
+        <span class="badge ${m.active ? "badge-on" : "badge-off"}">${m.active ? "활성" : "비활성"}</span>
+        ${expired ? `<span class="badge" style="background:#ef444422; color:#b91c1c">만료됨</span>` : ""}
+        &nbsp;<span class="muted">API 키: ${m.has_api_key ? escapeHtml(m.api_key_masked) : "미설정"} · 등록: ${m.created_by || "-"} · 수정: ${m.updated_by || "-"} (${m.updated_at || "-"})</span>
+        <div class="row-actions" style="margin-top:.4rem; align-items:center">
+          <label class="muted" style="font-weight:400">API 키 만료일:
+            <input type="date" class="jmExpiresInput" data-id="${m.id}" value="${m.expires_at || ""}" style="margin-left:.3rem">
+          </label>
+          <button class="secondary jmSaveExpiration" data-id="${m.id}">저장</button>
+          ${m.active ? `<button class="secondary jmDeactivate" data-id="${m.id}">비활성화</button>` : `<button class="jmActivate" data-id="${m.id}">활성화</button>`}
+          <button class="danger jmDelete" data-id="${m.id}">삭제</button>
+        </div>
+      </div>`;
+    }).join("") || `<p class="muted">등록된 모델이 없습니다.</p>`;
+
+    $$(".jmActivate").forEach(b => b.addEventListener("click", async () => {
+      try { await jpatch(`/api/judge-models/${encodeURIComponent(b.dataset.id)}/activate`, { updated_by: actor() }); router(); }
+      catch (e) { $("#jmMsg").textContent = "오류: " + e.message; }
+    }));
+    $$(".jmDeactivate").forEach(b => b.addEventListener("click", async () => {
+      try { await jpatch(`/api/judge-models/${encodeURIComponent(b.dataset.id)}/deactivate`, { updated_by: actor() }); router(); }
+      catch (e) { $("#jmMsg").textContent = "오류: " + e.message; }
+    }));
+    $$(".jmDelete").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm(`${b.dataset.id} 모델을 삭제할까요?`)) return;
+      try { await jdel(`/api/judge-models/${encodeURIComponent(b.dataset.id)}`); router(); }
+      catch (e) { $("#jmMsg").textContent = "오류: " + e.message; }
+    }));
+    $$(".jmSaveExpiration").forEach(b => b.addEventListener("click", async () => {
+      const input = $(`.jmExpiresInput[data-id="${b.dataset.id}"]`);
+      try {
+        await jpatch(`/api/judge-models/${encodeURIComponent(b.dataset.id)}/expiration`, { expires_at: input.value || null, updated_by: actor() });
+        router();
+      } catch (e) { $("#jmMsg").textContent = "오류: " + e.message; }
+    }));
+  }
+  renderList();
+
+  $("#jmCreateBtn").addEventListener("click", async () => {
+    const provider = $("#jmProvider").value.trim();
+    const model = $("#jmModel").value.trim();
+    if (!provider || !model) { $("#jmMsg").textContent = "제공사와 모델 이름을 입력하세요."; return; }
+    try {
+      await jpost("/api/judge-models", {
+        provider, model,
+        display_name: $("#jmDisplayName").value.trim() || undefined,
+        api_key: $("#jmApiKey").value,
+        created_by: actor(),
+      });
+      router();
+    } catch (e) { $("#jmMsg").textContent = "오류: " + e.message; }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 4.6 에이전트 연동 관리 (foundation.zent.kr이 아닌 다른 API 규격의 에이전트)
+// ═══════════════════════════════════════════════════════════════════════════
+const SSE_FIELD_DEFS = [
+  ["sse_type_field", "이벤트 타입 필드 이름", "type"],
+  ["sse_response_type_value", "최종 응답 이벤트의 타입 값", "response"],
+  ["sse_response_content_field", "최종 응답 내용 필드 이름", "content"],
+  ["sse_complete_type_value", "스트림 종료 이벤트의 타입 값", "complete"],
+  ["sse_tool_result_type_value", "도구 결과 이벤트의 타입 값", "subagent_tool_result"],
+  ["sse_tool_result_name_field", "도구 이름 필드 이름", "tool_name"],
+  ["sse_tool_result_success_field", "도구 성공여부 필드 이름", "success"],
+  ["sse_tool_result_content_field", "도구 결과 원문 필드 이름", "result"],
+];
+const JSON_FIELD_DEFS = [
+  ["json_response_text_path", "최종 응답 텍스트 경로 (점 표기, 예: response.text)", "response"],
+  ["json_tool_calls_path", "도구 호출 목록 경로 (비워두면 도구 정보 없음)", ""],
+  ["json_tool_call_name_field", "도구 이름 필드 이름", "name"],
+  ["json_tool_call_success_field", "도구 성공여부 필드 이름", "success"],
+  ["json_tool_call_result_field", "도구 결과 원문 필드 이름", "result"],
+];
+const DEFAULT_REQUEST_BODY_TEMPLATE = '{"messages":[{"role":"user","content":"{query}"}]}';
+
+function fieldMappingFieldsHtml(defs, prefix, values) {
+  return defs.map(([key, label, def]) => `
+    <div class="field-row">
+      <label>${escapeHtml(label)}</label>
+      <input type="text" id="${prefix}_${key}" list="${prefix}_fieldCandidates" value="${escapeHtml((values && values[key] != null) ? values[key] : def)}" placeholder="${escapeHtml(def)}">
+    </div>`).join("");
+}
+
+// 등록 화면(전용 페이지)과 평가 설정 화면(인라인)이 완전히 같은 폼을 쓴다 — 필드
+// 매핑을 두 군데서 따로 관리하면 어긋나기 쉬워서, HTML 생성/바인딩/값 수집을 전부
+// prefix 하나로 재사용 가능하게 만들었다.
+function agentConnectorFormHtml(prefix, c) {
+  c = c || {};
+  const mode = c.response_mode || "sse";
+  return `
+    <div class="field-row"><label>이름</label><input type="text" id="${prefix}Name" value="${escapeHtml(c.display_name || "")}" placeholder="예: 사내 상담봇 API"></div>
+    <div class="field-row"><label>URL</label><input type="text" id="${prefix}Url" value="${escapeHtml(c.url || "")}" placeholder="https://example.com/api/chat"></div>
+    <div class="field-row"><label>인증 헤더 이름</label><input type="text" id="${prefix}AuthHeader" value="${escapeHtml(c.auth_header || "Authorization")}"></div>
+    <div class="field-row"><label>인증 값 템플릿 ({token} 자리에 토큰 삽입)</label><input type="text" id="${prefix}AuthTemplate" value="${escapeHtml(c.auth_value_template || "Bearer {token}")}"></div>
+    <div class="field-row"><label>토큰 ${c.id ? `(비워두면 기존 값 유지 — 현재: ${c.has_token ? escapeHtml(c.token_masked) : "미설정"})` : "(선택)"}</label><input type="password" id="${prefix}Token" autocomplete="new-password"></div>
+    <div class="field-row"><label>요청 본문 템플릿 ({query} 자리에 질문 삽입)</label><input type="text" id="${prefix}BodyTemplate" value="${escapeHtml(c.request_body_template || DEFAULT_REQUEST_BODY_TEMPLATE)}"></div>
+
+    <div class="field-row">
+      <label>응답 방식</label>
+      <label class="opt"><input type="radio" name="${prefix}Mode" value="sse" ${mode === "sse" ? "checked" : ""}> SSE 스트림 (data: {...} 여러 줄)</label>
+      <label class="opt"><input type="radio" name="${prefix}Mode" value="json" ${mode === "json" ? "checked" : ""}> 단일 JSON 응답</label>
+    </div>
+
+    <div class="field-row">
+      <label>테스트 질문 (실제로 이 URL을 호출해봅니다)</label>
+      <input type="text" id="${prefix}TestQuery" value="테스트 질문입니다." style="max-width:24rem">
+      <button type="button" id="${prefix}TestBtn" class="secondary" style="margin-left:.4rem">테스트 호출</button>
+      <p class="muted" style="margin:.3rem 0 0">저장하지 않고도 지금 입력한 URL/인증/템플릿으로 실제 호출해볼 수 있습니다. 응답을 받으면 아래 필드 후보가 자동으로 채워집니다.</p>
+      <div id="${prefix}TestResult" style="margin-top:.4rem"></div>
+    </div>
+
+    <div class="field-row">
+      <label>샘플 응답 직접 붙여넣기 (테스트 호출 대신 — SSE면 이벤트 여러 줄, JSON이면 응답 객체 하나)</label>
+      <textarea id="${prefix}_sample" rows="4" placeholder='{"type":"response","content":"..."}&#10;{"type":"subagent_tool_result","tool_name":"...","success":true,"result":"..."}'></textarea>
+      <button type="button" id="${prefix}_parseBtn" class="secondary" style="margin-top:.4rem">필드 후보 추출</button>
+      <span id="${prefix}_sampleMsg" class="muted"></span>
+    </div>
+    <datalist id="${prefix}_fieldCandidates"></datalist>
+
+    <div id="${prefix}SseFields" style="display:${mode === "sse" ? "block" : "none"}">${fieldMappingFieldsHtml(SSE_FIELD_DEFS, prefix, c)}</div>
+    <div id="${prefix}JsonFields" style="display:${mode === "json" ? "block" : "none"}">${fieldMappingFieldsHtml(JSON_FIELD_DEFS, prefix, c)}</div>
+  `;
+}
+
+function collectConnectorFormValues(prefix) {
+  const mode = $(`input[name="${prefix}Mode"]:checked`).value;
+  const defs = mode === "sse" ? SSE_FIELD_DEFS : JSON_FIELD_DEFS;
+  const fieldMapping = {};
+  defs.forEach(([key]) => { fieldMapping[key] = $(`#${prefix}_${key}`).value.trim(); });
+  return {
+    display_name: $(`#${prefix}Name`).value.trim(),
+    url: $(`#${prefix}Url`).value.trim(),
+    auth_header: $(`#${prefix}AuthHeader`).value.trim() || "Authorization",
+    auth_value_template: $(`#${prefix}AuthTemplate`).value.trim() || "Bearer {token}",
+    token: $(`#${prefix}Token`).value,
+    request_body_template: $(`#${prefix}BodyTemplate`).value.trim() || DEFAULT_REQUEST_BODY_TEMPLATE,
+    response_mode: mode,
+    field_mapping: fieldMapping,
+  };
+}
+
+function bindAgentConnectorForm(prefix) {
+  $$(`input[name="${prefix}Mode"]`).forEach(r => r.addEventListener("change", () => {
+    const mode = $(`input[name="${prefix}Mode"]:checked`).value;
+    $(`#${prefix}SseFields`).style.display = mode === "sse" ? "block" : "none";
+    $(`#${prefix}JsonFields`).style.display = mode === "json" ? "block" : "none";
+  }));
+
+  async function refreshFieldCandidates(sampleText, mode) {
+    const fields = await jpost("/api/agent-connectors/parse-sample", { response_mode: mode, sample: sampleText });
+    $(`#${prefix}_fieldCandidates`).innerHTML = fields.map(f => `<option value="${escapeHtml(f.path)}">${escapeHtml(f.path)} (예: ${escapeHtml(f.example)})</option>`).join("");
+    return fields;
+  }
+
+  $(`#${prefix}_parseBtn`).addEventListener("click", async () => {
+    const mode = $(`input[name="${prefix}Mode"]:checked`).value;
+    const msgEl = $(`#${prefix}_sampleMsg`);
+    msgEl.textContent = "분석 중...";
+    try {
+      const fields = await refreshFieldCandidates($(`#${prefix}_sample`).value, mode);
+      msgEl.textContent = fields.length ? `필드 후보 ${fields.length}개 발견 — 아래 입력창에서 선택하거나 직접 입력하세요.` : "필드를 찾지 못했습니다. 샘플 형식을 확인하세요.";
+    } catch (e) { msgEl.textContent = "오류: " + e.message; }
+  });
+
+  $(`#${prefix}TestBtn`).addEventListener("click", async () => {
+    const v = collectConnectorFormValues(prefix);
+    const resultEl = $(`#${prefix}TestResult`);
+    if (!v.url) { resultEl.innerHTML = `<p class="muted">URL을 먼저 입력하세요.</p>`; return; }
+    resultEl.innerHTML = `<p class="muted">호출 중...</p>`;
+    try {
+      const r = await jpost("/api/agent-connectors/test-call", { ...v, query: $(`#${prefix}TestQuery`).value.trim() || "테스트 질문입니다." });
+      const toolsHtml = r.tools_detail.length
+        ? `<ul>${r.tools_detail.map(t => `<li>${escapeHtml(t.name)} (${t.success ? "성공" : "실패"})</li>`).join("")}</ul>`
+        : `<p class="muted">감지된 도구 호출 없음</p>`;
+      resultEl.innerHTML = `
+        <div class="panel panel-success">
+          <b class="ptitle">호출 성공</b>
+          <p><b>응답 텍스트</b> (${r.response.length}자): ${escapeHtml(r.response.slice(0, 300))}${r.response.length > 300 ? "..." : ""}</p>
+          <p><b>감지된 도구</b></p>${toolsHtml}
+        </div>`;
+      const fields = await refreshFieldCandidates(r.raw_sample, v.response_mode);
+      resultEl.innerHTML += `<p class="muted">실제 응답에서 필드 후보 ${fields.length}개를 추출해 아래 입력창에 반영했습니다.</p>`;
+    } catch (e) {
+      resultEl.innerHTML = `<div class="panel panel-error"><b class="ptitle">호출 실패</b>${escapeHtml(e.message)}</div>`;
+    }
+  });
+}
+
+async function renderAgentConnectorsPage(connectorId) {
+  if (connectorId === "__new__") return renderAgentConnectorNew();
+  if (connectorId) return renderAgentConnectorDetail(connectorId);
+
+  const connectors = await jget("/api/agent-connectors");
+  $("#app").innerHTML = `
+    <h2>에이전트 연동 관리</h2>
+    <p class="muted">foundation.zent.kr 소속이 아닌, 다른 API 규격의 에이전트를 평가 대상으로 등록합니다. 등록해두면 평가 설정 화면에서 일반 orchestrator 목록과 별도로 선택할 수 있습니다.</p>
+    <p><a class="link" href="#agent-connectors/__new__">+ 새 에이전트 연동 등록</a></p>
+
+    <h3>목록 (${connectors.length}건)</h3>
+    <div id="acList"></div>
+  `;
+
+  if (!connectors.length) {
+    $("#acList").innerHTML = `<p class="muted">등록된 연동이 없습니다.</p>`;
+    return;
+  }
+
+  $("#acList").innerHTML = `
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>이름</th><th>응답 방식</th><th>URL</th><th>토큰</th><th>등록</th><th></th></tr></thead>
+      <tbody>
+        ${connectors.map(c => `
+          <tr class="ac-row" data-id="${c.id}" style="cursor:pointer">
+            <td><b>${escapeHtml(c.display_name)}</b></td>
+            <td><span class="badge badge-off">${escapeHtml(c.response_mode)}</span></td>
+            <td class="muted" style="max-width:22rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${escapeHtml(c.url)}</td>
+            <td class="muted">${c.has_token ? escapeHtml(c.token_masked) : "미설정"}</td>
+            <td class="muted">${escapeHtml(c.created_by || "-")}</td>
+            <td><button class="danger acDelete" data-id="${c.id}">삭제</button></td>
+          </tr>`).join("")}
+      </tbody>
+    </table></div>`;
+
+  $$(".ac-row").forEach(el => {
+    el.addEventListener("click", (e) => {
+      if (e.target.closest(".acDelete")) return;
+      location.hash = `#agent-connectors/${encodeURIComponent(el.dataset.id)}`;
+    });
+  });
+  $$(".acDelete").forEach(b => b.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    if (!confirm(`${b.dataset.id} 연동을 삭제할까요?`)) return;
+    try { await jdel(`/api/agent-connectors/${encodeURIComponent(b.dataset.id)}`); router(); }
+    catch (e2) { alert("오류: " + e2.message); }
+  }));
+}
+
+async function renderAgentConnectorNew() {
+  $("#app").innerHTML = `
+    <p><a class="link" href="#agent-connectors">&larr; 목록으로</a></p>
+    <h2>새 에이전트 연동 등록</h2>
+    <fieldset>
+      <legend>연동 설정</legend>
+      ${agentConnectorFormHtml("ac")}
+      <button id="acCreateBtn">등록</button>
+      <span id="acMsg" class="muted"></span>
+    </fieldset>
+  `;
+  bindAgentConnectorForm("ac");
+
+  $("#acCreateBtn").addEventListener("click", async () => {
+    const v = collectConnectorFormValues("ac");
+    if (!v.display_name || !v.url) { $("#acMsg").textContent = "이름과 URL을 입력하세요."; return; }
+    try {
+      await jpost("/api/agent-connectors", { ...v, created_by: actor() });
+      location.hash = "#agent-connectors";
+    } catch (e) { $("#acMsg").textContent = "오류: " + e.message; }
+  });
+}
+
+async function renderAgentConnectorDetail(connectorId) {
+  const c = await jget(`/api/agent-connectors`).then(list => list.find(x => x.id === connectorId));
+  if (!c) { $("#app").innerHTML = `<p>연동을 찾을 수 없습니다.</p>`; return; }
+
+  $("#app").innerHTML = `
+    <p><a class="link" href="#agent-connectors">&larr; 목록으로</a></p>
+    <h2>${escapeHtml(c.display_name)} <span class="muted">(${escapeHtml(c.response_mode)})</span></h2>
+    <fieldset>
+      <legend>연동 설정</legend>
+      ${agentConnectorFormHtml("acd", c)}
+      <button id="acdSaveBtn">저장</button>
+      <button class="danger" id="acdDeleteBtn">삭제</button>
+      <span id="acdMsg" class="muted"></span>
+    </fieldset>
+  `;
+  bindAgentConnectorForm("acd");
+
+  $("#acdSaveBtn").addEventListener("click", async () => {
+    const v = collectConnectorFormValues("acd");
+    if (!v.token) delete v.token; // 비워두면 기존 토큰 유지
+    try {
+      await jpatch(`/api/agent-connectors/${encodeURIComponent(connectorId)}`, { ...v, updated_by: actor() });
+      router();
+    } catch (e) { $("#acdMsg").textContent = "오류: " + e.message; }
+  });
+  $("#acdDeleteBtn").addEventListener("click", async () => {
+    if (!confirm(`${connectorId} 연동을 삭제할까요?`)) return;
+    try { await jdel(`/api/agent-connectors/${encodeURIComponent(connectorId)}`); location.hash = "#agent-connectors"; }
+    catch (e) { $("#acdMsg").textContent = "오류: " + e.message; }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 4.5 평가방식 프롬프트 관리 (주제 무관 — 정답지 비교/총평 생성/속도 총평 생성)
+// ═══════════════════════════════════════════════════════════════════════════
+async function renderEvalPromptsPage(key) {
+  if (key) return renderEvalPromptDetail(key);
+
+  const prompts = await jget("/api/eval-prompts");
+  $("#app").innerHTML = `
+    <h2>평가방식 프롬프트 관리</h2>
+    <p class="muted">judge-set(주제)별 채점 기준과 별개로, 평가방식 자체에 항상 똑같이 적용되는 프롬프트입니다 — 정답지(expected_match) 비교 기준, judge 실행 후 총평/목적대비판단을 작성하는 프롬프트, 속도·도구 총평을 작성하는 프롬프트.</p>
+    <div id="epList"></div>
+    <h3 style="margin-top:1.6rem">여기 없는 평가방식</h3>
+    <div id="epNoPromptList"></div>
+  `;
+  $("#epList").innerHTML = prompts.map(p => `
+    <div class="list-item" data-key="${p.key}">
+      <b>${escapeHtml(p.label)}</b>
+      &nbsp;<span class="muted">길이 ${p.system.length}자 · 수정: ${p.updated_by || "-"} (${p.updated_at || "-"}) · 히스토리 ${(p.history || []).length}건</span>
+    </div>`).join("");
+  $$(".list-item", $("#epList")).forEach(el => el.addEventListener("click", () => { location.hash = `#eval-prompts/${encodeURIComponent(el.dataset.key)}`; }));
+
+  // "다른 agent와 답변 비교"/"이전 응답과 비교(회귀 테스트)"는 평가방식 공통 프롬프트가
+  // 따로 없다 — 실행 시 선택한 judge-set(주제)의 compare 기준을 그대로 재사용한다
+  // (regression_compare도 동일 rubric에 이전 응답을 두 번째 대상으로 넣어 비교할 뿐).
+  // 그래서 여기서는 편집 가능한 항목으로 만들지 않고, 어디서 편집하는지만 안내한다.
+  $("#epNoPromptList").innerHTML = `
+    <div class="list-item" style="cursor:default">
+      <b>다른 agent와 답변 비교 (compare)</b>
+      <p class="muted" style="margin:.3rem 0 0">평가방식 공통 프롬프트가 따로 없습니다 — 선택한 <b>judge-set(주제)</b>의 "비교(compare) 판단 기준"을 그대로 사용합니다. <a class="link" href="#judge-prompts">Judge 프롬프트 관리</a>에서 각 judge-set을 열어 편집하세요.</p>
+    </div>
+    <div class="list-item" style="cursor:default">
+      <b>이전 응답과 비교 — 회귀 테스트 (regression_compare)</b>
+      <p class="muted" style="margin:.3rem 0 0">위 compare와 동일한 judge-set의 "비교 기준"을 재사용합니다 (이전 응답을 두 번째 비교 대상으로 넣어 채점). 별도 프롬프트가 없으므로 <a class="link" href="#judge-prompts">Judge 프롬프트 관리</a>에서 편집하세요.</p>
+    </div>`;
+}
+
+async function renderEvalPromptDetail(key) {
+  const p = await jget(`/api/eval-prompts/${encodeURIComponent(key)}`);
+  const historyHtml = () => {
+    const hist = (p.history || []).slice().reverse();
+    return hist.length ? hist.map(h => `
+      <details class="jp-history-item">
+        <summary><span class="jp-history-time">${h.changed_at || "-"}</span><span class="muted">${h.changed_by || "-"}</span><span class="muted jp-history-tag">열람 전용</span></summary>
+        <pre>${escapeHtml(h.snapshot.system || "")}</pre>
+      </details>`).join("") : `<p class="muted">변경 이력이 없습니다.</p>`;
+  };
+
+  $("#app").innerHTML = `
+    <p><a class="link" href="#eval-prompts">&larr; 목록으로</a></p>
+    <h2>${escapeHtml(p.label)}</h2>
+    <p class="jp-lastmod">최종수정: ${p.updated_by || "-"} · ${p.updated_at || "-"}</p>
+    <fieldset>
+      <legend>프롬프트 (system)</legend>
+      <textarea id="epSystem" rows="20">${escapeHtml(p.system)}</textarea>
+    </fieldset>
+    <div class="jp-actions">
+      <button id="epSaveBtn">저장</button>
+      <span class="muted" style="font-size:.8rem">변경 전 상태는 히스토리에 보관됩니다</span>
+    </div>
+    <p id="epMsg" class="muted"></p>
+    <h3>히스토리 (${(p.history || []).length}건)</h3>
+    <div id="epHistory">${historyHtml()}</div>
+  `;
+
+  $("#epSaveBtn").addEventListener("click", async () => {
+    $("#epMsg").textContent = "저장 중...";
+    try {
+      await jpatch(`/api/eval-prompts/${encodeURIComponent(key)}`, { system: $("#epSystem").value, updated_by: actor() });
+      router();
+    } catch (e) { $("#epMsg").textContent = "오류: " + e.message; }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 5. 평가결과
+// ═══════════════════════════════════════════════════════════════════════════
+async function renderResultsPage(runId) {
+  if (runId) return renderResultDetail(runId);
+
+  const [runs, humanize] = await Promise.all([jget("/api/runs"), loadAgentDirectories()]);
+  if (!runs.length) {
+    $("#app").innerHTML = `<h2>평가결과</h2><p class="muted">아직 실행된 평가가 없습니다. <a class="link" href="#setup">평가 설정</a>에서 시작하세요.</p>`;
+    return;
+  }
+
+  $("#app").innerHTML = `
+    <h2>평가결과</h2>
+    <div style="overflow-x:auto">
+      <table id="runTable">
+        <thead>
+          <tr><th style="width:20rem">평가 이름</th><th style="width:5.5rem">상태</th><th>평가 방식 / 결과</th><th style="width:6rem">등록자</th></tr>
+        </thead>
+        <tbody id="runTableBody"></tbody>
+      </table>
+    </div>`;
+
+  // 평가방식 코드 → result_summary에서 그 평가방식에 해당하는 라벨(들). speed/tool_consistency는
+  // 같은 perf 실행 데이터를 공유하므로(runner.py의 need_speed), 표시 축을 나눠서 중복 없이 붙인다.
+  const EVAL_RESULT_LABELS = {
+    speed: ["응답 속도"],
+    tool_consistency: ["도구 성공률", "도구 일관성"],
+    individual: ["답변 품질"],
+    compare: ["비교 승률"],
+    expected_match: ["정답지 부합도"],
+    hallucination_check: ["할루시네이션"],
+    regression_compare: ["회귀 테스트"],
+  };
+  function renderEvalResultLines(r) {
+    if (!(r.evaluations || []).length) return "-";
+    // 오류 상태면 부분적으로 남아있을 수 있는 결과값은 신뢰할 수 없으니 평가방식 이름만 보여준다.
+    if (r.state === "error") return r.evaluations.map(code => escapeHtml(EVAL_LABELS[code] || code)).join("<br>");
+    const resultMap = {};
+    (r.result_summary || []).forEach(it => { resultMap[it.label] = it; });
+    return r.evaluations.map(code => {
+      const label = escapeHtml(EVAL_LABELS[code] || code);
+      const matched = (EVAL_RESULT_LABELS[code] || []).map(l => resultMap[l]).filter(Boolean);
+      if (!matched.length) return label;
+      const vals = matched.map(it => `${it.label}: <b>${escapeHtml(it.value)}</b>`);
+      // [상태(색 점)-평가방식-결과]: 여러 결과가 섞여 있으면 그중 가장 나쁜 상태의 점을 대표로 보여준다.
+      const rank = { bad: 0, warn: 1, good: 2 };
+      const worst = matched.reduce((a, b) => (rank[b.status] < rank[a.status] ? b : a));
+      return `${gateDot(worst.status)} ${label} — ${vals.join(", ")}`;
+    }).join("<br>");
+  }
+
+  $("#runTableBody").innerHTML = runs.map(r => {
+    return `
+      <tr class="run-row" data-id="${r.run_id}">
+        <td><b>${escapeHtml(humanizeRunTitle(r.run_id, r.agents, humanize))}</b>${r.purpose ? `<div class="muted" style="font-style:italic">🎯 ${escapeHtml(r.purpose)}</div>` : ""}</td>
+        <td><span class="state state-${r.state}">${stateLabel(r.state)}</span>${r.state === "running" ? `<div style="margin-top:.3rem"><button type="button" class="danger" data-role="stop" data-id="${r.run_id}" title="실행을 중단 상태로 표시 (목록에서 지워지지 않습니다)">중단</button></div>` : ""}</td>
+        <td>${renderEvalResultLines(r)}</td>
+        <td>${escapeHtml(r.created_by || "-")}</td>
+      </tr>`;
+  }).join("");
+
+  $$(".run-row", $("#runTableBody")).forEach(row => row.addEventListener("click", (e) => {
+    if (e.target.closest('[data-role="stop"]')) return;
+    location.hash = `#results/${row.dataset.id}`;
+  }));
+  $$('[data-role="stop"]', $("#runTableBody")).forEach(btn => btn.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    if (!confirm(`${btn.dataset.id} 실행을 중단할까요? (목록에서 지워지지 않고 '중단' 상태로 남습니다. 실제로 실행 중이면 중단되지 않습니다)`)) return;
+    try { await jpost(`/api/runs/${btn.dataset.id}/stop`); router(); }
+    catch (err) { alert("중단 오류: " + err.message); }
+  }));
+}
+
+function stateLabel(s) {
+  return { running: "실행 중", awaiting_judge: "judge 대기", done: "완료", error: "오류", stopped: "중단됨" }[s] || s;
+}
+
+// created_at은 "YYYYMMDD_HHMMSS" 형식(run_id 접두어와 동일) — 사람이 읽기 좋은 날짜로 변환.
+function formatRunDate(createdAt) {
+  const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/.exec(createdAt || "");
+  if (!m) return createdAt || "-";
+  const [, y, mo, d, h, mi] = m;
+  return `${y}-${mo}-${d} ${h}:${mi}`;
+}
+
+let _resultPollTimer = null;
+async function renderResultDetail(runId) {
+  if (_resultPollTimer) clearInterval(_resultPollTimer);
+  const meta = JSON.parse(sessionStorage.getItem(`zf_run_meta_${runId}`) || "null");
+  const humanize = await loadAgentDirectories();
+
+  $("#app").innerHTML = `<p><a class="link" href="#results">&larr; 목록으로</a></p><div id="resultArea" class="muted">불러오는 중...</div>`;
+  await paint();
+
+  _resultPollTimer = setInterval(async () => {
+    const data = await jget(`/api/runs/${runId}`);
+    await paint(data);
+    if (data.status.state !== "running") clearInterval(_resultPollTimer);
+  }, 3000);
+
+  async function paint(data) {
+    data = data || await jget(`/api/runs/${runId}`);
+    const s = data.status;
+    const sm0 = data.judged_summary;
+    let html = `<p><b>${escapeHtml(humanizeRunTitle(s.run_id, s.agents, humanize))}</b> ${meta?.isSample ? '<span class="muted">(샘플 실행)</span>' : ""}
+      — <span class="state state-${s.state}">${stateLabel(s.state)}</span>
+      &nbsp;<span class="muted">${s.message || ""}</span>
+      ${(s.state === "running" || s.state === "awaiting_judge") ? `&nbsp;<button type="button" class="danger" id="detailRemoveBtn" title="실행을 중단 상태로 표시 (목록에서 지워지지 않습니다)">중단</button>` : ""}</p>`;
+
+    html += `<h3>평가 정보</h3>
+      <table>
+        <tbody>
+          <tr><th style="width:160px">평가 대상</th><td>${escapeHtml(humanizeAgentLabels(s.agents, humanize)) || "-"} · ${s.environment === "dev" ? "개발 환경" : "운영 환경"}</td></tr>
+          ${s.purpose ? `<tr><th>평가 목적</th><td>${escapeHtml(s.purpose)}</td></tr>` : ""}
+          <tr><th>시행일</th><td>${formatRunDate(s.created_at)}</td></tr>
+          <tr><th>데이터셋</th><td>${s.question_set ? `${data.question_total != null ? `질문 ${data.question_total}건 · ` : ""}<a class="link" href="#datasets/${encodeURIComponent(s.question_set.split("/").pop())}">${s.question_set.split("/").pop()}</a>` : "-"}</td></tr>
+          <tr><th>평가 방식</th><td>${escapeHtml(humanizeEvaluations(s.evaluations)) || "-"}</td></tr>
+          <tr><th>Judge 프롬프트</th><td>${s.judge_set ? `<a class="link" href="#judge-prompts/${encodeURIComponent(s.judge_set)}">${s.judge_set}</a>` : "-"}</td></tr>
+          <tr><th>평가 건수</th><td>${sm0 ? `${sm0.total}건` : "-"}</td></tr>
+          ${sm0 && sm0.weighted_avg != null ? `<tr><th>가중 평균 점수</th><td><b>${sm0.weighted_avg} / 5</b></td></tr>` : ""}
+          ${sm0 && sm0.expected_match_avg != null ? `<tr><th>정답지 부합도 평균</th><td>${sm0.expected_match_avg} / 5</td></tr>` : ""}
+          ${sm0 && sm0.hallucination_avg != null ? `<tr><th>도구 근거 부합도 평균</th><td>${sm0.hallucination_avg} / 5</td></tr>` : ""}
+          <tr><th>등록</th><td>${s.created_by || "-"} (${s.created_at || "-"})</td></tr>
+        </tbody>
+      </table>`;
+
+    if (s.continued_from) {
+      html += `<p class="muted">이어서 실행됨 (원본: <a class="link" href="#results/${s.continued_from}">${s.continued_from}</a>${s.progress?.reused ? ` · 재사용 ${s.progress.reused}건` : ""})</p>`;
+    }
+    if (s.state === "running") {
+      const p = s.progress || {};
+      const reusedNote = p.reused ? ` (재사용 ${p.reused}건 제외 후 신규 처리분 기준)` : "";
+      html += `<p class="muted">진행: ${p.done || 0} / ${p.total || 0}${reusedNote}</p>`;
+      if (s.stalled) {
+        html += `<div class="panel panel-error">
+          <b class="ptitle">멈춘 것으로 보입니다</b>
+          서버가 재시작되는 등의 이유로 실제 처리가 멈춘 상태입니다 (지금까지 처리된 ${p.done || 0}건은 그대로 재사용됩니다).
+          <br><br>
+          <button type="button" id="resumeStalledBtn">▶️ 이어서 실행</button>
+        </div>`;
+      }
+    }
+    if (s.state === "done" && meta?.isSample) {
+      html += `<p><button type="button" id="runFullBtn">✅ 샘플 확인 완료 — 나머지 질문 이어서 실행 (샘플 처리분 재사용)</button></p>`;
+    }
+    if (s.state === "awaiting_judge") {
+      const jp = s.judge_progress;
+      html += `<pre>Claude Code에서 아래를 실행하세요:
+  workflows/judge_seq.js (BASE_DIR 세션 자동 감지, outputs/latest_session.txt 참고)
+${jp ? `\njudge 진행: ${jp.done} / ${jp.total}건 (매 항목 즉시 저장되므로 중단돼도 재실행 시 이어서 처리됩니다)` : ""}
+완료되면 이 화면이 자동으로 "완료" 상태로 바뀝니다 (몇 초마다 자동 새로고침).</pre>`;
+    }
+
+    // 평가 정보 다음 순서: 평가 결과 요약(배포 게이트용 요약 + 평가자 총평) → 평가 상세(LLM 채점).
+    if (sm0) {
+      html += `<h2>📋 평가 결과 요약</h2>`;
+      html += renderGateSummary(sm0, data.perf_summary, s, humanize);
+      html += reviewerCommentHtml(runId, data.reviewer_comment);
+    }
+
+    if (data.judged_summary) {
+      html += renderJudgedSummary(data.judged_summary, runId, humanize);
+    }
+
+    if (sm0) {
+      html += await renderGroupBreakdownSelectorHtml(runId);
+    }
+
+    if (data.perf_groups && data.perf_groups.length) {
+      html += renderPerfSummary(data.perf_summary, data.perf_groups, humanize);
+    }
+
+    if (data.agent_cost_summary) {
+      html += renderAgentCostSummary(data.agent_cost_summary, humanize);
+      html += renderJudgeCostSummary(data.judge_cost_summary);
+    }
+
+    if (data.judged && data.judged.length) {
+      const cols = Object.keys(data.judged[0]).map(k => [k, k]);
+      html += `
+        <details style="margin-top:1rem">
+          <summary style="cursor:pointer; font-weight:600">상세 결과 펼쳐보기 (전체 ${data.judged.length}건)</summary>
+          <div style="margin-top:.6rem">${renderTable(data.judged, cols)}</div>
+        </details>`;
+    } else if (data.responses && data.responses.length) {
+      html += `<h3>에이전트 응답 (judge 전) — 전체 ${data.responses.length}건</h3>`;
+      const cols = Object.keys(data.responses[0]).map(k => [k, k]);
+      html += renderTable(data.responses, cols);
+    }
+
+    if (s.state === "done" || s.state === "awaiting_judge") {
+      const files = ["responses.csv", "combined_judged.csv", "for_judge.json", "perf/runs.csv", "perf/summary.csv"];
+      html += `<h3>다운로드</h3><p>${files.map(f => `<a class="link" style="margin-right:1rem" href="/api/runs/${runId}/download/${encodeURIComponent(f)}">${f}</a>`).join("")}</p>`;
+    }
+
+    $("#resultArea").innerHTML = html;
+    if (data.judged_summary) bindReviewerComment(runId);
+    if (sm0) bindGroupBreakdown(runId, s, humanize);
+    const fullBtn = $("#runFullBtn");
+    if (fullBtn && meta) fullBtn.addEventListener("click", async () => {
+      fullBtn.disabled = true;
+      fullBtn.textContent = "이어서 실행 요청 중...";
+      try {
+        const res = await jpost(`/api/runs/${runId}/continue`, { limit: meta.fullConfig.limit, created_by: actor() });
+        sessionStorage.setItem(`zf_run_meta_${res.run_id}`, JSON.stringify({ isSample: false, fullConfig: meta.fullConfig }));
+        location.hash = `#results/${res.run_id}`;
+        router();
+      } catch (e) {
+        fullBtn.disabled = false;
+        fullBtn.textContent = "✅ 샘플 확인 완료 — 나머지 질문 이어서 실행 (샘플 처리분 재사용)";
+        alert("이어서 실행 오류: " + e.message);
+      }
+    });
+
+    const resumeBtn = $("#resumeStalledBtn");
+    if (resumeBtn) resumeBtn.addEventListener("click", async () => {
+      resumeBtn.disabled = true;
+      resumeBtn.textContent = "이어서 실행 요청 중...";
+      try {
+        await jpost(`/api/runs/${runId}/continue`, { limit: meta?.fullConfig?.limit ?? null, created_by: actor() });
+        router();
+      } catch (e) {
+        resumeBtn.disabled = false;
+        resumeBtn.textContent = "▶️ 이어서 실행";
+        alert("이어서 실행 오류: " + e.message);
+      }
+    });
+
+    const removeBtn = $("#detailRemoveBtn");
+    if (removeBtn) removeBtn.addEventListener("click", async () => {
+      if (!confirm(`${runId} 실행을 중단할까요? (목록에서 지워지지 않고 '중단' 상태로 남습니다. 실제로 실행 중이면 중단되지 않습니다)`)) return;
+      try {
+        await jpost(`/api/runs/${runId}/stop`);
+        await paint();
+      } catch (e) { alert("중단 오류: " + e.message); }
+    });
+  }
 }
 </script>
 </body>

@@ -22,6 +22,10 @@ def _load_dotenv(path=".env"):
 _load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 BASE_URL = "https://foundation.zent.kr"
+BASE_URL_DEV = "https://dev-foundation.zent.kr"
+# 웹앱 "평가 설정" 페이지에서 실행마다 선택하는 환경. 라벨 그대로 두고
+# webapp/runner.py가 agent_id를 뽑아 이 딕셔너리의 호스트로 URL을 재구성한다.
+ENVIRONMENTS = {"prod": BASE_URL, "dev": BASE_URL_DEV}
 _TOKEN = os.environ.get("ZF_AGENT_TOKEN", "")
 if not _TOKEN:
     raise RuntimeError(

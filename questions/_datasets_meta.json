@@ -1,0 +1,101 @@
+{
+  "bizinfo.csv": {
+    "name": "bizinfo.csv",
+    "description": "",
+    "active": true,
+    "created_by": "",
+    "created_at": "",
+    "updated_by": "테스터",
+    "updated_at": "2026-07-15T19:05:49"
+  },
+  "questions.csv": {
+    "name": "questions.csv",
+    "description": "",
+    "active": true,
+    "created_by": "",
+    "created_at": "",
+    "updated_by": "",
+    "updated_at": ""
+  },
+  "종소세_세액감면_zeri정답_20260714 - 시트1 (1).csv": {
+    "name": "종소세_세액감면_zeri정답_20260714 - 시트1 (1).csv",
+    "description": "",
+    "active": false,
+    "created_by": "",
+    "created_at": "",
+    "updated_by": "",
+    "updated_at": "2026-07-27T10:02:56"
+  },
+  "종소세_세액감면_zeri정답_20260714 - 시트1.csv": {
+    "name": "종소세_세액감면_zeri정답_20260714 - 시트1.csv",
+    "description": "",
+    "active": true,
+    "created_by": "",
+    "created_at": "",
+    "updated_by": "",
+    "updated_at": ""
+  },
+  "급여노무.csv": {
+    "name": "급여노무.csv",
+    "description": "",
+    "active": true,
+    "created_by": "",
+    "created_at": "",
+    "updated_by": "",
+    "updated_at": ""
+  },
+  "사업지원.csv": {
+    "name": "사업지원.csv",
+    "description": "",
+    "active": true,
+    "created_by": "",
+    "created_at": "",
+    "updated_by": "",
+    "updated_at": ""
+  },
+  "종소세_데이터셋_v1.csv": {
+    "name": "종소세_데이터셋_v1.csv",
+    "description": "",
+    "active": true,
+    "created_by": "",
+    "created_at": "2026-07-20T16:37:46",
+    "updated_by": "",
+    "updated_at": "2026-07-20T16:37:48"
+  },
+  "종소세_데이터셋_v1.csv": {
+    "name": "종소세_데이터셋_v1.csv",
+    "description": "",
+    "active": true,
+    "created_by": "",
+    "created_at": "",
+    "updated_by": "",
+    "updated_at": ""
+  },
+  "Sena_golden_lily_2026.csv": {
+    "name": "SENA_Golden_lily_202605",
+    "description": "sena 평가를 위한 정답셋(2026년 개정)",
+    "active": true,
+    "created_by": "",
+    "created_at": "2026-07-30T16:03:31",
+    "updated_by": "",
+    "updated_at": "2026-07-30T16:08:10"
+  },
+  "SENA_Golden_previous_lily_202605 - 시트1.csv": {
+    "name": "SENA_Golden_previous_lily_202605 - 시트1.csv",
+    "description": "sena의 답변을 이전 답변으로 처리해 비교가능",
+    "active": true,
+    "created_by": "",
+    "created_at": "2026-07-30T16:12:40",
+    "updated_by": "",
+    "updated_at": "2026-07-30T16:12:55"
+  },
+  "급여노무 답변 반복테스트_알바퇴직금_20260731 - 시트1.csv": {
+    "name": "급여노무 답변 반복테스트_알바퇴직금_20260731 - 시트1.csv",
+    "description": "동일질문-답변상이한거 확인",
+    "active": true,
+    "created_by": "",
+    "created_at": "2026-07-31T10:27:02",
+    "updated_by": "",
+    "updated_at": "2026-07-31T10:27:05"
+  }
+}

@@ -45,10 +45,28 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from judge_prompts import get_individual_judges, get_compare_judges, list_sets
 
+# CSV 필드 하나가 매우 클 수 있다(예: 도구 조회 원문 tool_results — 도구 호출이 많으면
+# 수십KB에 달함). Python csv 모듈의 기본 필드 크기 제한(약 128KB)에 걸리면
+# "_csv.Error: field larger than field limit"로 읽기 자체가 실패하므로 최대한 늘려둔다.
+_CSV_MAX_INT = sys.maxsize
+while True:
+    try:
+        csv.field_size_limit(_CSV_MAX_INT)
+        break
+    except OverflowError:
+        _CSV_MAX_INT = int(_CSV_MAX_INT / 10)
 
-def save_judge_prompts_snapshot(session_dir: str, judge_set: str = "종소세_v2"):
-    judges = get_individual_judges(judge_set)
-    cmp    = get_compare_judges(judge_set)
+
+def save_judge_prompts_snapshot(session_dir: str, judge_set: str = "종소세_v2", expected_match: bool = False,
+                                 regression_compare: bool = False, hallucination_check: bool = False,
+                                 judge_model: str = "haiku", individual_enabled: bool = False):
+    # judge_set은 individual/compare/regression_compare 중 하나라도 선택했을 때만 요구된다
+    # (webapp/runner.py의 create_run에서 검증) — 그 외(정답지 비교/할루시네이션/속도 등만
+    # 선택한 실행)는 judge_set이 비어 있을 수 있으므로, 그런 경우 individual/compare
+    # 기준을 불러오려 하지 않고 빈 값으로 둔다(get_individual_judges는 존재하지 않는
+    # judge-set에 대해 예외를 던지므로, 빈 judge_set으로 호출하면 안 된다).
+    judges = get_individual_judges(judge_set) if judge_set else []
+    cmp    = get_compare_judges(judge_set) if judge_set else []
     today  = date.today().strftime("%Y-%m-%d")
 
     def _ind_entry(j):
@@ -64,6 +82,22 @@ def save_judge_prompts_snapshot(session_dir: str, judge_set: str = "종소세_v2
         "set": judge_set,
         "individual": [_ind_entry(j) for j in judges],
         "compare":    [{"key": j["key"], "system": j["system"]} for j in cmp],
+        # 업로드한 데이터셋의 expected_answer와 응답 부합도를 별도로 채점할지 여부
+        # (workflows/judge_seq.js, judge_parallel.js가 이 플래그를 읽어서 동작)
+        "expected_match": expected_match,
+        # 업로드한 데이터셋의 previous_response(이전 응답)와 새 응답 중 승자를 판정할지 여부
+        "regression_compare": regression_compare,
+        # 최종 응답이 실제 도구 조회 원문({label}_tool_results)에 근거하는지(할루시네이션
+        # 여부)를 채점할지 — expected_match(데이터셋 정답과 비교)와 달리 이번 실행에서
+        # 에이전트가 실제로 받은 도구 결과와 비교한다.
+        "hallucination_check": hallucination_check,
+        # "답변 품질 평가(individual)"를 실제로 선택했는지 — 이 값이 False면 judge_set이
+        # 있어도(예: compare/regression_compare 때문에 선택된 경우) judge_seq.js/
+        # judge_parallel.js가 JUDGES 기준의 통합/개별 채점(weighted_total 등)을 건너뛴다.
+        "individual_enabled": individual_enabled,
+        # 실제 채점에 쓸 Claude Code 모델 별칭 ("haiku"|"sonnet"|"opus"|"fable")
+        # — workflows/judge_seq.js, judge_parallel.js가 agent() 호출 시 이 값을 사용한다.
+        "judge_model": judge_model,
     }
     path = os.path.join(session_dir, "judge_prompts.json")
     with open(path, "w", encoding="utf-8") as f:
@@ -71,7 +105,9 @@ def save_judge_prompts_snapshot(session_dir: str, judge_set: str = "종소세_v2
     print(f"✅ judge_prompts.json 저장: {path}")
 
 
-def make_for_judge(input_path: str, output_path: str, judge_set: str = "v1"):
+def make_for_judge(input_path: str, output_path: str, judge_set: str = "v1", expected_match: bool = False,
+                    regression_compare: bool = False, hallucination_check: bool = False,
+                    judge_model: str = "haiku", individual_enabled: bool = False):
     try:
         with open(input_path, newline="", encoding="utf-8-sig") as f:
             rows = list(csv.DictReader(f))
@@ -97,6 +133,8 @@ def make_for_judge(input_path: str, output_path: str, judge_set: str = "v1"):
     for label in agent_labels:
         standard_cols.add(f"{label}_response")
         standard_cols.add(f"{label}_tools")
+        standard_cols.add(f"{label}_tool_results")
+        standard_cols.add(f"{label}_subagent_responses")
 
     # judge 출력 컬럼 제외 (combined.csv에 이미 judge 결과가 포함된 경우 재포함 방지)
     judge_output_cols = {"compare_winner", "compare_analysis", "weighted_total"}
@@ -128,6 +166,8 @@ def make_for_judge(input_path: str, output_path: str, judge_set: str = "v1"):
         for label in agent_labels:
             item[label] = row.get(f"{label}_response", "").strip()
             item[f"{label}_tools"] = row.get(f"{label}_tools", "").strip()
+            item[f"{label}_tool_results"] = row.get(f"{label}_tool_results", "").strip()
+            item[f"{label}_subagent_responses"] = row.get(f"{label}_subagent_responses", "").strip()
 
         # 나머지 컬럼 그대로 보존
         for col in extra_cols:
@@ -152,7 +192,8 @@ def make_for_judge(input_path: str, output_path: str, judge_set: str = "v1"):
 
     # judge_prompts.json 스냅샷 저장 (workflow 자동 로드용)
     session_dir = os.path.dirname(output_path)
-    save_judge_prompts_snapshot(session_dir, judge_set)
+    save_judge_prompts_snapshot(session_dir, judge_set, expected_match, regression_compare,
+                                 hallucination_check, judge_model, individual_enabled)
 
     # 최신 세션 포인터 업데이트 (workflow 자동 감지용)
     outputs_dir = os.path.dirname(session_dir)
@@ -167,6 +208,12 @@ def main():
     parser.add_argument("--output", default=None, help="출력 for_judge.json 경로")
     parser.add_argument("--judge-set", default="종소세_v2",
                         help=f"judge 프롬프트 버전 (스냅샷용). 사용 가능: {', '.join(list_sets())}")
+    parser.add_argument("--expected-match", action="store_true",
+                        help="expected_answer(정답)와 응답 부합도를 별도 채점 (질문 CSV에 expected_answer 컬럼 필요)")
+    parser.add_argument("--regression-compare", action="store_true",
+                        help="previous_response(이전 응답)와 새 응답 중 승자를 판정 (질문 CSV에 previous_response 컬럼 필요)")
+    parser.add_argument("--hallucination-check", action="store_true",
+                        help="최종 응답이 실제 도구 조회 원문({label}_tool_results)에 근거하는지 채점")
     args = parser.parse_args()
 
     if args.input is None:
@@ -196,7 +243,8 @@ def main():
     if args.output is None:
         args.output = os.path.join(os.path.dirname(args.input), "for_judge.json")
 
-    make_for_judge(args.input, args.output, args.judge_set)
+    make_for_judge(args.input, args.output, args.judge_set, args.expected_match, args.regression_compare,
+                   args.hallucination_check)
 
 
 if __name__ == "__main__":
